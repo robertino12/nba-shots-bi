@@ -1,3 +1,7 @@
+# Datos crudos (pesan mucho, se bajan con el script de setup)
+data/raw/*
+!data/raw/.gitkeep
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
