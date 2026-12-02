@@ -1,6 +1,10 @@
-# Datos crudos (pesan mucho, se bajan con el script de setup)
+# Datos crudos (pesan mucho, se bajan a mano; ver README)
 data/raw/*
 !data/raw/.gitkeep
+
+# Base generada por etl/run_all.py; se agrega a main con git add -f solo para el deploy
+db/*.duckdb
+db/*.duckdb.wal
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
