@@ -1,6 +1,6 @@
 # Plan de trabajo — Pasos 2 a 7
 
-A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "juntos" son puntos de sincronización. Números esperados, DDL y reglas de familias: `referencia.md`. Justificaciones y pendientes: `decisiones.md`.
+A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "juntos" son puntos de sincronización. Contrato del modelo (tablas, vistas, DDL): `modelo.md`. Números esperados y reglas de familias: `referencia.md`. Justificaciones y pendientes: `decisiones.md`.
 
 ---
 
@@ -26,7 +26,9 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
 
 ---
 
-## Paso 3 — Diseño del modelo dimensional (juntos)
+## Paso 3 — Diseño del modelo dimensional (juntos) — HECHO 2/12, ver `modelo.md`
+
+> Las tareas de abajo son el plan original. El modelo final (5 dimensiones, sin `dim_game` ni `dim_action`) está en `modelo.md`; lo que se sacó, en `decisiones.md` §5.
 
 **Objetivo:** cerrar el esquema estrella y el **contrato** entre ETL y portal (nombres exactos de tablas, columnas y vistas). Desde acá A y B trabajan en paralelo.
 
@@ -60,25 +62,20 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
 |---|---|---|
 | `01_staging.py` | Carga los CSV tal cual, con GAME_DATE como VARCHAR: `read_csv('data/raw/*.csv', filename=true, types={'GAME_DATE': 'VARCHAR'}, ...)` | `stg_shots` (408.504 filas) |
 | `02_clean.py` | Normaliza (abajo) | `int_shots`, una fila por tiro |
-| `03_dims.py` | Cada dimensión con `SELECT DISTINCT` sobre `int_shots` + `ROW_NUMBER()` como clave sustituta. `dim_team` antes que `dim_game` | Las 7 dimensiones |
-| `04_fact.py` | Une `int_shots` con cada dimensión por clave natural; `shot_id` con `ORDER BY` fijo (ver `decisiones.md`) | `fact_shot` (408.504 filas) + vistas |
+| `03_dims.py` | Ejecuta `etl/sql/schema.sql` y carga cada dimensión con `INSERT ... SELECT DISTINCT` sobre `int_shots` + `ROW_NUMBER()` como clave sustituta. Orden de carga en `modelo.md` §7 | Las 7 dimensiones |
+| `04_fact.py` | Une `int_shots` con cada dimensión por clave natural; `shot_id` con `ORDER BY` fijo (ver `decisiones.md`); después ejecuta `etl/sql/views.sql` | `fact_shot` (408.504 filas) + vistas |
 | `05_checks.py` | Corre las validaciones; si alguna falla, termina con error | Reporte en consola |
 | `run_all.py` | Borra `db/nba.duckdb` y ejecuta los cinco scripts en orden | Base reconstruida desde cero |
 
 > El `run_all.py` actual todavía no borra la base antes de correr: agregarlo.
 
 **Transformaciones de `02_clean.py`:**
-- `game_date = strptime(GAME_DATE, '%m-%d-%Y')::DATE`; `month_num` con orden de temporada (Oct = 1 … Abr = 7); `month_label`.
-- `action_type_norm`: Title Case, solo por estética (no hay descripciones duplicadas por mayúsculas).
-- `action_family`: reglas de `referencia.md` sección 4, en orden, con `CASE WHEN ... LIKE ...`.
 - `zone_family`: `referencia.md` sección 5.
 - `is_three = SHOT_TYPE = '3PT Field Goal'`; `points = CASE WHEN SHOT_MADE THEN (CASE WHEN is_three THEN 3 ELSE 2 END) ELSE 0 END`.
 - `period_label`: 1–4 → "1Q"…"4Q"; ≥ 5 → "OT".
-- `secs_left = MINS_LEFT*60 + SECS_LEFT`.
-- `time_bucket`: "Últimos 24 s" (≤ 24), "Último minuto" (25–60), "Últimos 5 min" (61–300), "Resto".
-- `is_clutch = QUARTER >= 4 AND secs_left <= 24` (definición del enunciado; la oficial de la NBA usa el marcador, que el dataset no trae).
-- `position = COALESCE(NULLIF(POSITION, 'NA'), 'Desconocida')`, ídem `POSITION_GROUP`. En el CSV los faltantes son el texto `NA`, no celdas vacías (ver `referencia.md` #5).
-- Mapeo (temporada, abreviatura) → TEAM_ID para local y visitante; en `03_dims.py` se traduce a `home_team_key` / `away_team_key` uniendo con `dim_team` por (TEAM_ID, temporada).
+- `secs_left = MINS_LEFT*60 + SECS_LEFT` (solo para `time_bucket` y el orden de `shot_id`; no va al modelo). **Ojo:** DuckDB no distingue mayúsculas: con `SELECT *, ... AS secs_left` queda pisado por `SECS_LEFT`. Usar `* EXCLUDE (SECS_LEFT)` (ver `modelo.md` §7).
+- `time_bucket`: "Últimos 24 s" (≤ 24), "Último minuto" (25–60), "Últimos 5 min" (61–300), "Resto"; `time_bucket_order` 1–4.
+- `team_abbr`: para cada (TEAM_ID, temporada), la abreviatura de HOME_TEAM/AWAY_TEAM que aparece en todos sus partidos (59 pares, 1 a 1).
 - `franchise_name`: el `TEAM_NAME` de 2024 para cada TEAM_ID (todos los de 2004 tienen equivalente en 2024).
 
 **Validaciones de `05_checks.py`:**
@@ -87,7 +84,8 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
 - Clave natural única en cada dimensión (compuesta donde corresponde).
 - Totales por temporada (tiros, aciertos, triples) iguales a `stg_shots`.
 - 3PA por equipo y partido ≈ 14,9 y 35,1; FG% ≈ 43,9% y 47,4%; eFG% ≈ 47,1% y 54,7%.
-- Partidos: 1.189 y 1.230. Equipos: 29 y 30. Filas de `dim_team`: 59. Filas de `dim_zone`: 20.
+- Partidos: 1.189 y 1.230. Equipos: 29 y 30. Filas: `dim_season` 2, `dim_team` 59, `dim_player` 1.007, `dim_zone` 7, `dim_context` 25. `vw_team_games`: 82 partidos para cada equipo.
+- `fact_shot.season_key` igual al `season_key` de su equipo; cada `game_id` con una sola temporada y 2 equipos.
 
 **Entregable:** `db/nba.duckdb` generado por `run_all.py`, validaciones en verde.
 **Terminado cuando:** quien clona el repo corre `python etl/run_all.py` y obtiene la misma base.
@@ -184,4 +182,4 @@ Una página por pregunta de investigación, todas leyendo de la base.
 
 - **8. Deploy y video:** agregar `db/nba.duckdb` a `main` con `git add -f` (verificar que pese menos de 100 MB), deploy en share.streamlit.io (`app/streamlit_app.py`), probar desde otro dispositivo, grabar video de 3–5 min. La app se "duerme": abrirla antes de presentar.
 - **9. Presentación (20–25 min):** problema y preguntas → datos → desafíos de integración → arquitectura y stack → modelo estrella → demo → hallazgos → limitaciones y extensiones. Robertino presenta datos, integración, arquitectura y modelo; Alejo, demo y hallazgos. Subir a Moodle.
-- **10. Extensiones:** eFG% (ya en el alcance), clutch (filtrar `is_clutch`, excluir Backcourt, mostrar tamaño de muestra: ~2.567 tiros en 2004 y ~1.964 en 2024), posición (usar POSITION_GROUP).
+- **10. Extensiones:** eFG% (ya en el alcance), clutch (filtrar `quarter >= 4` y `time_bucket = 'Últimos 24 s'` en el portal, excluir Backcourt, mostrar tamaño de muestra: ~2.567 tiros en 2004 y ~1.964 en 2024), posición (usar POSITION_GROUP). Cómo agregar cada una al modelo: `decisiones.md` §5.

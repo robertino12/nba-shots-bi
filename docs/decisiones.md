@@ -18,17 +18,19 @@ Decisiones de stack y de modelado (con su justificación, para defenderlas en la
 
 | Decisión | Justificación |
 |---|---|
+| Solo lo que responde las preguntas | El modelo incluye únicamente lo que responde las 4 preguntas de investigación, los filtros del alcance mínimo (franquicia, jugador, contexto) o da un dato para el storytelling. Lo que se sacó y cómo volver a agregarlo: sección 5. |
 | Esquema estrella (no copo de nieve) | Estándar de Kimball para BI: una unión por dimensión, fácil de entender y explicar. Con este volumen no hace falta normalizar dimensiones. |
 | Grano: un tiro intentado | El nivel más detallado disponible. Permite responder cualquier pregunta agregando; un grano agregado pierde información. El shot chart necesita las coordenadas de cada tiro. |
-| Claves sustitutas (enteros) | Independizan el modelo de la fuente, permiten miembros "Desconocido" y uniones más rápidas. Se conservan las claves naturales (TEAM_ID, PLAYER_ID, GAME_ID) para trazabilidad. |
+| Claves sustitutas (enteros) | Independizan el modelo de la fuente, permiten miembros "Desconocido" y uniones más rápidas. Se conservan las claves naturales (TEAM_ID, PLAYER_ID) para trazabilidad. |
 | TEAM_ID como identificador de franquicia | La NBA mantiene el TEAM_ID aunque la franquicia cambie de ciudad o nombre (verificado: NJN/BKN, NOH/NOP, SEA/OKC, Clippers). Más robusto que mapear nombres a mano. |
 | `dim_team` con una fila por (franquicia, temporada) | El nombre y la abreviatura cambian entre temporadas; `franchise_name` da un nombre común para comparar. |
-| `dim_player` con una fila por (jugador, temporada) | LeBron James está en ambas temporadas con posición distinta (SG / PF). Así cada tiro conserva la posición que el jugador tenía esa temporada, que es lo que necesita la extensión por posición. Mismo criterio que `dim_team`. Para seguir a un jugador entre temporadas se usa `player_id`. |
+| `dim_player` con una fila por jugador (clave natural PLAYER_ID) | Sin la posición, el jugador no tiene atributos que cambien entre temporadas (el nombre es único por id). Si se agrega la posición, pasa a (jugador, temporada): sección 5. |
 | El equipo va en la tabla de hechos, no en `dim_player` | 67 y 75 jugadores por temporada jugaron en más de un equipo. |
 | Medidas aditivas (`shot_attempt`, `shot_made`, `points`, `is_three`) | Se suman en cualquier dimensión. Los porcentajes (FG%, eFG%) **siempre como cociente de sumas** (`SUM(shot_made)/SUM(shot_attempt)`), nunca promedio de porcentajes. |
-| `loc_x`, `loc_y`, `shot_distance` como atributos degenerados | Propios de cada tiro; viven en la tabla de hechos. |
-| `dim_context` y posición desde el inicio | Cuestan poco y convierten las extensiones (clutch, posición) en trabajo solo de portal. |
-| Familias de acción y de zona | El vocabulario de ACTION_TYPE cambió (taxonomía). Familias estables evitan confundir un cambio de clasificación con un cambio de juego. |
+| `loc_x`, `loc_y`, `shot_distance` como atributos degenerados | Propios de cada tiro; viven en la tabla de hechos. Coordenadas para los shot charts; distancia para el dato de storytelling (11,6 → 13,5 pies de promedio). |
+| `game_id` como dimensión degenerada (sin `dim_game`) | Del partido solo hace falta contarlos para los promedios "por partido". |
+| `dim_context` (cuarto + tramo de tiempo) | Cubre el filtro de "contexto de juego" del alcance mínimo. |
+| `dim_zone` por BASIC_ZONE + familia de zona | BASIC_ZONE es la zona oficial de las preguntas 2 y 3; la familia junta las esquinas y da las 6 categorías de la historia. El detalle fino lo dan las coordenadas. |
 | SHOT_TYPE manda para los puntos | Es el registro oficial. BASIC_ZONE es derivada de las coordenadas y tiene contradicciones en el borde de la línea de 3. |
 | No eliminar duplicados exactos | Son palmeos reales en el mismo segundo. 29 filas de 408.504 (0,007%). |
 | Heatmap normalizado por % de tiros | 2024 tiene 15% más tiros; con conteos absolutos todo se vería "más rojo". Se compara la distribución, que es lo que pregunta la investigación. |
@@ -39,16 +41,26 @@ Decisiones de stack y de modelado (con su justificación, para defenderlas en la
 | Fecha | Decisión |
 |---|---|
 | 1/12 | Roles: **A = Robertino** (datos: ETL y modelo, rama `etl`). **B = Alejo** (portal: Streamlit, Plotly, storytelling, rama `app`). |
-| 1/12 | `dim_player` por (jugador, temporada). |
-| 1/12 | GAME_DATE se lee como VARCHAR y se parsea explícito con `strptime(GAME_DATE, '%m-%d-%Y')::DATE`, en vez de confiar en la auto-detección de `read_csv_auto`. Así el formato queda documentado en el código y no depende de la heurística. |
+| 1/12 | `dim_player` por (jugador, temporada). *(Reemplazada el 2/12: por jugador.)* |
+| 1/12 | GAME_DATE se lee como VARCHAR y se parsea explícito con `strptime(GAME_DATE, '%m-%d-%Y')::DATE`, en vez de confiar en la auto-detección de `read_csv_auto`. Así el formato queda documentado en el código y no depende de la heurística. *(El 2/12 GAME_DATE salió del modelo; se sigue leyendo como VARCHAR en staging.)* |
 | 1/12 | `db/nba.duckdb` **no** se commitea en las ramas de trabajo (está en `.gitignore`); cada uno la regenera con `python etl/run_all.py`. Se agrega a `main` (con `git add -f`) solo para el deploy en Streamlit Cloud. Evita conflictos con un archivo binario. |
 | 1/12 | No se hace push a `main` hasta que Robertino lo indique. |
-| 1/12 | `dim_zone` sin SHOT_TYPE: clave natural (basic_zone, zone_name, zone_range), 20 filas. El valor del tiro sale solo de `fact_shot.is_three` (SHOT_TYPE). Dimensión puramente espacial; para filtrar triples se usa `is_three`. |
+| 1/12 | `dim_zone` sin SHOT_TYPE: clave natural (basic_zone, zone_name, zone_range), 20 filas. El valor del tiro sale solo de `fact_shot.is_three` (SHOT_TYPE). Dimensión puramente espacial; para filtrar triples se usa `is_three`. *(El 2/12 se redujo a BASIC_ZONE, 7 filas; sigue sin SHOT_TYPE.)* |
 | 1/12 | `shot_id` = `ROW_NUMBER() OVER (ORDER BY SEASON_1, GAME_ID, QUARTER, secs_left DESC, PLAYER_ID, LOC_X, LOC_Y, ACTION_TYPE, SHOT_MADE)`. Mismo id en cada corrida; los únicos empates son duplicados exactos (verificado). |
-| 1/12 | `dim_game` tiene `month_num` con el orden de la temporada (Oct = 1 … Abr = 7) además de `month_label`. |
+| 1/12 | `dim_game` tiene `month_num` con el orden de la temporada (Oct = 1 … Abr = 7) además de `month_label`. *(Reemplazada el 2/12: `dim_game` eliminada.)* |
 | 1/12 | Eje X de los shot charts sin invertir. El portal muestra familias de zona ("Triple de esquina", sin izquierda/derecha); la orientación se aclara en las notas metodológicas. |
 | 1/12 | Pregunta 2: se responde tal cual y se muestra que el "incremento en restricted area" no se cumple (RA 31,3% → 29,6%; crece la pintura, 14,4% → 19,7%). Narrativa: el tiro cerca del aro se mantiene y es más eficiente; lo que desaparece es la media distancia y lo que la reemplaza es el triple. |
-| 1/12 | `dim_game` referencia a local y visitante con `home_team_key` / `away_team_key` (claves sustitutas a `dim_team`, patrón role-playing dimension). `dim_team` se construye antes que `dim_game`. |
+| 1/12 | `dim_game` referencia a local y visitante con `home_team_key` / `away_team_key` (claves sustitutas a `dim_team`, patrón role-playing dimension). `dim_team` se construye antes que `dim_game`. *(Reemplazada el 2/12: `dim_game` eliminada.)* |
+| 2/12 | **Paso 3 cerrado:** contrato en `docs/modelo.md`. |
+| 2/12 | Sin nada de clutch en el modelo por ahora (se quita `is_clutch` de `dim_context`): es una extensión. Si se hace, se filtra en el portal con `quarter` y `time_bucket`. |
+| 2/12 | Tablas con DDL explícito (`etl/sql/schema.sql`: tipos, PRIMARY KEY, FOREIGN KEY, UNIQUE sobre la clave natural, NOT NULL) y carga con `INSERT ... SELECT`, en vez de `CREATE TABLE AS`. DuckDB rechaza solo claves duplicadas u huérfanas. |
+| 2/12 | Vistas: `vw_shots_enriched` como fuente de todo lo filtrable; `vw_team_games` y `vw_player_games` como denominadores "por partido" (sin filtros de contexto); `vw_kpi_league_season`, `vw_kpi_zone_season` y `vw_kpi_franchise_season` agregadas sin filtros. |
+| 2/12 | Páginas: `1_Distribucion_de_tiros.py`, `2_Desplazamiento_espacial.py`, `3_Eficiencia_por_zona.py`, `4_Franquicias_y_jugadores.py`, `5_Notas_metodologicas.py` (Alejo puede renombrar avisando). |
+| 2/12 | `dim_context` agrega `time_bucket_order` (1–4) para ordenar los tramos en el portal. 25 filas (en OT no hay "Resto"). Sin miembro "Desconocido" en las dimensiones (no hay claves faltantes). |
+| 2/12 | **Poda del modelo:** solo queda lo que responde las preguntas o el storytelling. Se sacan `dim_action`, la posición del jugador, `dim_game` (queda `game_id` en el hecho) y el detalle de zona (`zone_name`, `zone_abb`, `zone_range`); `secs_left` no se guarda en el hecho (solo sirve en el ETL). Detalle y cómo volver a agregar cada cosa: sección 5. |
+| 2/12 | `dim_player` por jugador (PLAYER_ID, 1.007 filas): sin posición no hay atributos que cambien entre temporadas. |
+| 2/12 | `shot_distance` se mantiene para el dato de storytelling (distancia promedio 11,6 → 13,5 pies): `vw_kpi_league_season.avg_shot_distance`. |
+| 2/12 | Corrección de `referencia.md` #15: son 141 tiros (no 5) con BASIC_ZONE "Above the Break 3" y rango "Back Court Shot". Con `dim_zone` reducida a BASIC_ZONE ya no afecta al modelo. |
 
 ---
 
@@ -59,4 +71,45 @@ Cada uno con opciones, trade-off y recomendación. Al decidir, pasarlo al regist
 ### P1. Detalles del portal (los decide Alejo)
 
 - **Colores fijos para 2004 y 2024:** sugerencia, un par de alto contraste y apto para daltonismo (p. ej. gris azulado para 2004 y naranja para 2024), definido una sola vez en `app/theme.py`.
-- **Nombres de las páginas de `app/pages/` y vistas adicionales:** en el Paso 3 (contrato en `docs/modelo.md`).
+
+---
+
+## 5. Elementos fuera del modelo (y cómo volver a agregarlos)
+
+Criterio (2/12): el modelo solo tiene lo que responde las 4 preguntas, los filtros del alcance mínimo o un dato del storytelling. Lo que sigue se sacó con ese criterio; queda acá para que una extensión sepa a qué apuntaba cada cosa, por qué se sacó y qué tocar para recuperarla. En todos los casos los datos siguen en `stg_shots` (el CSV entero), así que volver a agregar algo es trabajo de ETL, no de conseguir datos.
+
+### 5.1 Tipo de acción (`dim_action`: ACTION_TYPE + `action_family`)
+
+- **Qué intentaba responder:** la mecánica del tiro (bandeja, volcada, tiro en suspensión, etc.) y si el cambio de época se explica también por *cómo* se tira, no solo por *desde dónde*. La hipótesis más concreta: que la suba del FG% en la Restricted Area (58,2% → 66,3%) se debiera a más volcadas.
+- **Por qué se sacó:** ninguna de las 4 preguntas lo necesita, y la hipótesis no se sostiene: dentro de la Restricted Area la mezcla casi no cambia (volcadas 14,3% → 17,1%); lo que sube es el acierto dentro de cada tipo (bandeja 53,4% → 62,5%). Además el vocabulario cambió (29 valores en 2004, 48 en 2024, solo 19 en común) y algunas familias no son comparables (palmeos 7,4% → 14,5%, probablemente un cambio de clasificación). El cambio de vocabulario igual se cuenta como desafío de integración (EDA y notas metodológicas).
+- **Cómo volver a agregarlo:** tabla `dim_action (action_key, action_type, action_family)` con clave natural ACTION_TYPE en Title Case (58 valores, 1 a 1 con el crudo; DuckDB no tiene `initcap`, hacerlo con `str.title()` de pandas). Familias: reglas de `referencia.md` §4. Agregar `action_key` a `fact_shot` y a `vw_shots_enriched`.
+
+### 5.2 Posición del jugador (`position`, `position_group`)
+
+- **Qué intentaba responder:** la extensión "desglose por posición" del enunciado: qué roles (bases, aleros, pivots) lideraron el cambio hacia el triple.
+- **Por qué se sacó:** es una extensión, no parte de las 4 preguntas (mismo criterio que clutch).
+- **Cómo volver a agregarlo:** columnas `position` y `position_group` en `dim_player`, con `COALESCE(NULLIF(POSITION, 'NA'), 'Desconocida')` (en el CSV los faltantes son el texto `NA`: 9 jugadores de 2024, 1.264 tiros). **Cambia el grano de `dim_player` a (jugador, temporada)** (clave natural `(player_id, season_key)`, 1.008 filas) porque LeBron James fue SG en 2004 y PF en 2024; el portal pasa a seguir jugadores entre temporadas por `player_id`. Usar `position_group` (G/F/C) porque hay posiciones combinadas ('SF-SG').
+
+### 5.3 Partido como dimensión (`dim_game`: fecha, mes, local/visitante)
+
+- **Qué intentaba responder:** (1) la evolución dentro de cada temporada (jerarquía temporada → mes → partido, con `month_num` Oct = 1 … Abr = 7); (2) análisis local vs visitante; (3) el denominador "partidos por equipo" a partir de local/visitante. También era el ejemplo de *dimensión de rol* (role-playing) para la presentación.
+- **Por qué se sacó:** ninguna pregunta mira la evolución dentro de una temporada ni local/visitante, y los partidos por equipo se cuentan igual desde los tiros (`COUNT(DISTINCT game_id)`: los 59 equipos dan 82, verificado). Queda `game_id` en el hecho como dimensión degenerada.
+- **Cómo volver a agregarlo:** `dim_game (game_key, game_id, season_key, game_date, month_num, month_label, home_team_key, away_team_key)`. Fecha: `strptime(GAME_DATE, '%m-%d-%Y')::DATE`. Local/visitante: mapeo (temporada, abreviatura) → TEAM_ID (59 pares 1 a 1) y unión con `dim_team`. Reemplazar `game_id` por `game_key` en `fact_shot`.
+
+### 5.4 Detalle de zona (`zone_name`, `zone_abb`, `zone_range`)
+
+- **Qué intentaba responder:** un corte espacial más fino que BASIC_ZONE: sector lateral (izquierda, centro, derecha) y rango de distancia (menos de 8 pies, 8–16, 16–24, 24+). Con eso `dim_zone` tenía 20 filas (clave natural basic_zone + zone_name + zone_range).
+- **Por qué se sacó:** las preguntas 2 y 3 se responden con BASIC_ZONE y su familia, y el detalle espacial lo dan las coordenadas en el shot chart. De paso, la inconsistencia #15 (141 tiros "Above the Break 3" con rango "Back Court Shot") deja de afectar al modelo.
+- **Cómo volver a agregarlo:** columnas en `dim_zone` con clave natural `(basic_zone, zone_name, zone_range)` (20 filas; `zone_abb` depende 1 a 1 de `zone_name`).
+
+### 5.5 Clutch (`is_clutch`)
+
+- **Qué intentaba responder:** la extensión "clutch" del enunciado: ¿en los finales se tiraban más dobles de media distancia en 2004 y hoy se prioriza el triple?
+- **Por qué se sacó:** es una extensión, no parte de las 4 preguntas.
+- **Cómo volver a agregarlo:** no hace falta tocar el modelo: en el portal, filtrar `quarter >= 4 AND time_bucket = 'Últimos 24 s'` (definición del enunciado: último cuarto con menos de 24 s; decidir si se incluyen los alargues). La definición oficial de la NBA usa el marcador, que el dataset no trae. Excluir Backcourt y mostrar el tamaño de la muestra (unos pocos miles de tiros por temporada).
+
+### 5.6 Segundos restantes en el hecho (`secs_left`)
+
+- **Qué intentaba responder:** cortes de tiempo distintos de los cuatro tramos de `dim_context`.
+- **Por qué se sacó:** ninguna página lo usa. Se sigue calculando en el ETL (`MINS_LEFT*60 + SECS_LEFT`) para armar `time_bucket` y ordenar `shot_id`.
+- **Cómo volver a agregarlo:** columna `secs_left INTEGER` en `fact_shot` y en `vw_shots_enriched`.
