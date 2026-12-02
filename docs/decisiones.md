@@ -48,7 +48,7 @@ Decisiones de stack y de modelado (con su justificación, para defenderlas en la
 | 1/12 | `dim_zone` sin SHOT_TYPE: clave natural (basic_zone, zone_name, zone_range), 20 filas. El valor del tiro sale solo de `fact_shot.is_three` (SHOT_TYPE). Dimensión puramente espacial; para filtrar triples se usa `is_three`. *(El 2/12 se redujo a BASIC_ZONE, 7 filas; sigue sin SHOT_TYPE.)* |
 | 1/12 | `shot_id` = `ROW_NUMBER() OVER (ORDER BY SEASON_1, GAME_ID, QUARTER, secs_left DESC, PLAYER_ID, LOC_X, LOC_Y, ACTION_TYPE, SHOT_MADE)`. Mismo id en cada corrida; los únicos empates son duplicados exactos (verificado). |
 | 1/12 | `dim_game` tiene `month_num` con el orden de la temporada (Oct = 1 … Abr = 7) además de `month_label`. *(Reemplazada el 2/12: `dim_game` eliminada.)* |
-| 1/12 | Eje X de los shot charts sin invertir. El portal muestra familias de zona ("Triple de esquina", sin izquierda/derecha); la orientación se aclara en las notas metodológicas. |
+| 1/12 | Eje X de los shot charts sin invertir. El portal muestra familias de zona ("Triple de esquina", sin izquierda/derecha); la orientación se aclara en las notas metodológicas. *(Actualización 2/12: el resumen por sectores conserva las etiquetas izquierda/derecha de la NBA, desde la perspectiva del tirador.)* |
 | 1/12 | Pregunta 2: se responde tal cual y se muestra que el "incremento en restricted area" no se cumple (RA 31,3% → 29,6%; crece la pintura, 14,4% → 19,7%). Narrativa: el tiro cerca del aro se mantiene y es más eficiente; lo que desaparece es la media distancia y lo que la reemplaza es el triple. |
 | 1/12 | `dim_game` referencia a local y visitante con `home_team_key` / `away_team_key` (claves sustitutas a `dim_team`, patrón role-playing dimension). `dim_team` se construye antes que `dim_game`. *(Reemplazada el 2/12: `dim_game` eliminada.)* |
 | 2/12 | **Paso 3 cerrado:** contrato en `docs/modelo.md`. |
@@ -61,6 +61,8 @@ Decisiones de stack y de modelado (con su justificación, para defenderlas en la
 | 2/12 | `dim_player` por jugador (PLAYER_ID, 1.007 filas): sin posición no hay atributos que cambien entre temporadas. |
 | 2/12 | `shot_distance` se mantiene para el dato de storytelling (distancia promedio 11,6 → 13,5 pies): `vw_kpi_league_season.avg_shot_distance`. |
 | 2/12 | Corrección de `referencia.md` #15: son 141 tiros (no 5) con BASIC_ZONE "Above the Break 3" y rango "Back Court Shot". Con `dim_zone` reducida a BASIC_ZONE ya no afecta al modelo. |
+| 2/12 | Página 2 compara la distribución como porcentaje del total de intentos en las zonas del TP: zona restringida, pintura no-RA, cinco sectores de media distancia y cinco sectores de triples. Se usan `BASIC_ZONE` para el tipo de zona y `ZONE_NAME` para el sector; los 141 tiros "Above the Break 3" con `ZONE_NAME = 'Back Court'` quedan en "sector sin identificar", sin inventar su ángulo. El mapa por coordenadas se conserva como detalle y no como visual principal. |
+| 2/12 | La distribución por zonas de la página 2 se representa en dos medias canchas esquemáticas lado a lado, con una escala de color común y los porcentajes rotulados. La geometría ilustra los sectores; los valores provienen de `BASIC_ZONE` + `ZONE_NAME`. Los tiros sin sector identificable y Backcourt se muestran aparte; se conserva el gráfico de variación en puntos porcentuales. |
 
 ---
 
@@ -71,6 +73,11 @@ Cada uno con opciones, trade-off y recomendación. Al decidir, pasarlo al regist
 ### P1. Detalles del portal (los decide Alejo)
 
 - **Colores fijos para 2004 y 2024:** sugerencia, un par de alto contraste y apto para daltonismo (p. ej. gris azulado para 2004 y naranja para 2024), definido una sola vez en `app/theme.py`.
+
+### P2. Sector angular en el contrato de datos (antes de integrar la base)
+
+- La comparación por sectores usa `ZONE_NAME`, que hoy se lee de los CSV crudos pero quedó fuera de `dim_zone` y `vw_shots_enriched`.
+- Antes del paso 5, coordinar con Robertino cómo exponer el sector en la vista (preferentemente un `zone_sector` derivado de `BASIC_ZONE` + `ZONE_NAME`). No usar `ZONE_RANGE` para inferir sectores: sus etiquetas contradicen `BASIC_ZONE` en 141 tiros.
 
 ---
 
@@ -101,6 +108,7 @@ Criterio (2/12): el modelo solo tiene lo que responde las 4 preguntas, los filtr
 - **Qué intentaba responder:** un corte espacial más fino que BASIC_ZONE: sector lateral (izquierda, centro, derecha) y rango de distancia (menos de 8 pies, 8–16, 16–24, 24+). Con eso `dim_zone` tenía 20 filas (clave natural basic_zone + zone_name + zone_range).
 - **Por qué se sacó:** las preguntas 2 y 3 se responden con BASIC_ZONE y su familia, y el detalle espacial lo dan las coordenadas en el shot chart. De paso, la inconsistencia #15 (141 tiros "Above the Break 3" con rango "Back Court Shot") deja de afectar al modelo.
 - **Cómo volver a agregarlo:** columnas en `dim_zone` con clave natural `(basic_zone, zone_name, zone_range)` (20 filas; `zone_abb` depende 1 a 1 de `zone_name`).
+- **Actualización 2/12:** el resumen de la página 2 vuelve a necesitar el sector angular para media distancia y triples; ver pendiente P2. `ZONE_RANGE` sigue fuera del criterio de sectorización.
 
 ### 5.5 Clutch (`is_clutch`)
 
