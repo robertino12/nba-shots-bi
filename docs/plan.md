@@ -40,7 +40,7 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
    - `dim_team`: (TEAM_ID, temporada) → `team_key`
    - `dim_player`: (PLAYER_ID, temporada) → `player_key`
    - `dim_game`: GAME_ID → `game_key`
-   - `dim_zone`: (BASIC_ZONE, ZONE_NAME, ZONE_RANGE) → `zone_key`
+   - `dim_zone`: (BASIC_ZONE, ZONE_NAME) → `zone_key` (ver `modelo.md` §3.5)
    - `dim_action`: ACTION_TYPE normalizado → `action_key`
    - `dim_context`: (QUARTER, time_bucket) → `context_key`
 4. Jerarquías del portal: zona → familia de zona; acción → familia de acción; partido → mes → temporada.
@@ -60,20 +60,21 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
 
 | Script | Qué hace | Resultado |
 |---|---|---|
-| `01_staging.py` | Carga los CSV tal cual, con GAME_DATE como VARCHAR: `read_csv('data/raw/*.csv', filename=true, types={'GAME_DATE': 'VARCHAR'}, ...)` | `stg_shots` (408.504 filas) |
+| `01_staging.py` | Lee los CSV tal cual con `pd.read_csv`, tipo de cada columna declarado (GAME_DATE como texto) | `stg_shots` (408.504 filas) |
 | `02_clean.py` | Normaliza (abajo) | `int_shots`, una fila por tiro |
-| `03_dims.py` | Ejecuta `etl/sql/schema.sql` y carga cada dimensión con `INSERT ... SELECT DISTINCT` sobre `int_shots` + `ROW_NUMBER()` como clave sustituta. Orden de carga en `modelo.md` §7 | Las 7 dimensiones |
-| `04_fact.py` | Une `int_shots` con cada dimensión por clave natural; `shot_id` con `ORDER BY` fijo (ver `decisiones.md`); después ejecuta `etl/sql/views.sql` | `fact_shot` (408.504 filas) + vistas |
+| `03_dims.py` | Ejecuta `etl/sql/schema.sql`, arma cada dimensión con `drop_duplicates()` sobre `int_shots`, la ordena y numera la clave sustituta 1..n, y la carga. Orden de carga en `modelo.md` §7 | Las 5 dimensiones |
+| `04_fact.py` | Une `int_shots` con cada dimensión por clave natural (`merge`); `shot_id` con orden fijo (ver `decisiones.md`); después ejecuta `etl/sql/views.sql` | `fact_shot` (408.504 filas) + vistas |
 | `05_checks.py` | Corre las validaciones; si alguna falla, termina con error | Reporte en consola |
-| `run_all.py` | Borra `db/nba.duckdb` y ejecuta los cinco scripts en orden | Base reconstruida desde cero |
+| `run_all.py` | Borra `db/nba.duckdb` y `data/interim/` y ejecuta los cinco scripts en orden | Base reconstruida desde cero |
 
-> El `run_all.py` actual todavía no borra la base antes de correr: agregarlo.
+Todo el ETL está hecho en pandas; DuckDB es solo el destino. Los intermedios (`stg_shots`, `int_shots`, `int_team_season`) quedan como Parquet en `data/interim/`, no en la base del portal. Detalle de la implementación, decisiones y trade-offs: [`etl.md`](etl.md).
+
 
 **Transformaciones de `02_clean.py`:**
 - `zone_family`: `referencia.md` sección 5.
 - `is_three = SHOT_TYPE = '3PT Field Goal'`; `points = CASE WHEN SHOT_MADE THEN (CASE WHEN is_three THEN 3 ELSE 2 END) ELSE 0 END`.
 - `period_label`: 1–4 → "1Q"…"4Q"; ≥ 5 → "OT".
-- `secs_left = MINS_LEFT*60 + SECS_LEFT` (solo para `time_bucket` y el orden de `shot_id`; no va al modelo). **Ojo:** DuckDB no distingue mayúsculas: con `SELECT *, ... AS secs_left` queda pisado por `SECS_LEFT`. Usar `* EXCLUDE (SECS_LEFT)` (ver `modelo.md` §7).
+- `secs_left = MINS_LEFT*60 + SECS_LEFT` (solo para `time_bucket` y el orden de `shot_id`; no va al modelo). **Ojo, solo si se transforma con SQL de DuckDB** (la versión actual usa pandas, que sí distingue mayúsculas): DuckDB no distingue mayúsculas: con `SELECT *, ... AS secs_left` queda pisado por `SECS_LEFT`. Usar `* EXCLUDE (SECS_LEFT)` (ver `modelo.md` §7).
 - `time_bucket`: "Últimos 24 s" (≤ 24), "Último minuto" (25–60), "Últimos 5 min" (61–300), "Resto"; `time_bucket_order` 1–4.
 - `team_abbr`: para cada (TEAM_ID, temporada), la abreviatura de HOME_TEAM/AWAY_TEAM que aparece en todos sus partidos (59 pares, 1 a 1).
 - `franchise_name`: el `TEAM_NAME` de 2024 para cada TEAM_ID (todos los de 2004 tienen equivalente en 2024).
@@ -84,7 +85,7 @@ A = Robertino (datos, rama `etl`). B = Alejo (portal, rama `app`). Los pasos "ju
 - Clave natural única en cada dimensión (compuesta donde corresponde).
 - Totales por temporada (tiros, aciertos, triples) iguales a `stg_shots`.
 - 3PA por equipo y partido ≈ 14,9 y 35,1; FG% ≈ 43,9% y 47,4%; eFG% ≈ 47,1% y 54,7%.
-- Partidos: 1.189 y 1.230. Equipos: 29 y 30. Filas: `dim_season` 2, `dim_team` 59, `dim_player` 1.007, `dim_zone` 7, `dim_context` 25. `vw_team_games`: 82 partidos para cada equipo.
+- Partidos: 1.189 y 1.230. Equipos: 29 y 30. Filas: `dim_season` 2, `dim_team` 59, `dim_player` 1.007, `dim_zone` 16 (7 zonas oficiales, 14 sectores), `dim_context` 25. `vw_team_games`: 82 partidos para cada equipo.
 - `fact_shot.season_key` igual al `season_key` de su equipo; cada `game_id` con una sola temporada y 2 equipos.
 
 **Entregable:** `db/nba.duckdb` generado por `run_all.py`, validaciones en verde.

@@ -44,8 +44,12 @@ Table dim_player {
 
 Table dim_zone {
   zone_key integer [pk]
-  basic_zone varchar [unique, note: 'NK']
+  basic_zone varchar [note: 'NK (con zone_name)']
+  zone_name varchar [note: 'NK (con basic_zone)']
   zone_family varchar
+  zone_sector varchar
+  zone_sector_order integer
+  indexes { (basic_zone, zone_name) [unique] }
 }
 
 Table dim_context {

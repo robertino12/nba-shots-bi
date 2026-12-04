@@ -60,7 +60,7 @@ Solo temporada regular: 1.189 = 29·82/2 y 1.230 = 30·82/2 partidos.
 | 12 | "Left Corner 3" tiene LOC_X ≈ +23 y "Right Corner 3" ≈ −23 (izquierda desde el tirador). | Eje X sin invertir; el portal muestra familias de zona (sin izquierda/derecha) y se aclara en las notas metodológicas. |
 | 13 | 67 jugadores en 2004 y 75 en 2024 tiraron para más de un equipo. | El equipo va en la tabla de hechos (`team_key`), no en `dim_player`. |
 | 14 | LeBron James es el único jugador en ambas temporadas, con posición distinta (SG en 2004, PF en 2024). Dentro de una temporada nadie cambia de posición. Sin posición en el modelo, `dim_player` tiene una fila por jugador. Si se agrega la posición, pasa a (jugador, temporada) (`decisiones.md` §5.2). |
-| 15 | 141 tiros (109 en 2004, 32 en 2024) cerca de la mitad de cancha (LOC_Y 45,05–47,15) tienen BASIC_ZONE = "Above the Break 3" pero ZONE_NAME = "Back Court" y ZONE_RANGE = "Back Court Shot": las columnas de zona se contradicen en el límite. Solo 5 están pasando la mitad (LOC_Y > 47). (Corregido el 2/12: antes decía 5 tiros.) | Se dejan como están. `dim_zone` usa solo BASIC_ZONE, así que cuentan como "Above the Break 3" (Triple frontal); todos son triples según SHOT_TYPE. Los 5 de LOC_Y > 47 quedan fuera del shot chart. |
+| 15 | 141 tiros (109 en 2004, 32 en 2024) cerca de la mitad de cancha (LOC_Y 45,05–47,15) tienen BASIC_ZONE = "Above the Break 3" pero ZONE_NAME = "Back Court" y ZONE_RANGE = "Back Court Shot": las columnas de zona se contradicen en el límite. Solo 5 están pasando la mitad (LOC_Y > 47). (Corregido el 2/12: antes decía 5 tiros.) | Se dejan como están. Cuentan como "Above the Break 3" (Triple frontal) y todos son triples según SHOT_TYPE. Desde el 4/12 su sector (`zone_sector`) es "Triple - sector sin identificar", aparte del esquema de la cancha; ZONE_RANGE no se usa. Los 5 de LOC_Y > 47 quedan fuera del shot chart. |
 | 16 | 4 tiros de 2004 con el reloj en 12:00 (QUARTER 3 o 4), antes de que corra el tiempo. Probable redondeo de un tiro en el primer segundo. | Se dejan; caen en el `time_bucket` "Resto". |
 
 ---
@@ -139,8 +139,8 @@ Arcos: path SVG o puntos con numpy (`x = r·cos θ`, `y = 5,25 + r·sin θ`) com
 | SHOT_MADE | Booleano | fact_shot.shot_made |
 | ACTION_TYPE | Mecánica del tiro (vocabulario cambió) | Fuera del modelo; solo desempate en el orden de `shot_id` |
 | SHOT_TYPE | '2PT Field Goal' / '3PT Field Goal' | fact_shot.is_three |
-| BASIC_ZONE | Zona de la cancha | dim_zone (clave natural, + familia) |
-| ZONE_NAME / ZONE_ABB | Sector lateral (L, LC, C, RC, R, BC) | Fuera del modelo |
+| BASIC_ZONE | Zona de la cancha | dim_zone (clave natural con ZONE_NAME; + familia y sector) |
+| ZONE_NAME / ZONE_ABB | Sector lateral (L, LC, C, RC, R, BC) | ZONE_NAME: dim_zone (clave natural con BASIC_ZONE; base de `zone_sector`). ZONE_ABB: fuera del modelo |
 | ZONE_RANGE | 'Less Than 8 ft.', '8-16 ft.', '16-24 ft.', '24+ ft.', 'Back Court Shot' | Fuera del modelo |
 | LOC_X | Pies, −25 a 25; positivo = izquierda del tirador | fact_shot (degenerado) |
 | LOC_Y | Pies desde la línea de fondo, 0 a ~90; aro en 5,25 | fact_shot (degenerado) |

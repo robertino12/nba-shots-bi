@@ -6,6 +6,9 @@ data/raw/*
 db/*.duckdb
 db/*.duckdb.wal
 
+# Intermedios del ETL (Parquet); se regeneran con etl/run_all.py
+data/interim/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

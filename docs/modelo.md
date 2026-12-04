@@ -34,7 +34,7 @@ erDiagram
 | `dim_season` | Todas: la comparación es 2004 vs 2024 | 2 |
 | `dim_team` | Pregunta 4 y filtro "franquicia" | 59 |
 | `dim_player` | Pregunta 4 y filtro "jugador" | 1.007 |
-| `dim_zone` | Preguntas 2 y 3 | 7 |
+| `dim_zone` | Preguntas 2 y 3 (zona oficial y sector de la página 2) | 16 |
 | `dim_context` | Filtro "contexto de juego" del alcance mínimo | 25 |
 
 **Por qué estrella y no copo de nieve:** con una unión por dimensión las consultas del portal son simples y rápidas, y el modelo se explica en una diapositiva. Normalizar (p. ej. sacar `zone_family` a otra tabla) ahorraría bytes irrelevantes y sumaría uniones.
@@ -127,15 +127,25 @@ Convenciones: `*_key` = *clave sustituta* (entero generado por el ETL con `ROW_N
 - **Por qué el equipo NO está acá:** 67 jugadores (2004) y 75 (2024) jugaron para más de un equipo en la temporada. El equipo es un dato de cada tiro (`fact_shot.team_key`), no un atributo del jugador.
 - Si se agrega la posición (extensión), el grano pasa a (jugador, temporada) porque LeBron cambió de SG a PF: ver `decisiones.md` §5.
 
-### 3.5 `dim_zone` — 7 filas
+### 3.5 `dim_zone` — 16 filas
 
 | Columna | Tipo | Descripción |
 |---|---|---|
-| `zone_key` | INTEGER PK | Clave sustituta |
-| `basic_zone` | VARCHAR UNIQUE | BASIC_ZONE. **Clave natural** |
+| `zone_key` | INTEGER PK | Clave sustituta. Sigue el orden de los sectores (del aro hacia afuera, de izquierda a derecha) |
+| `basic_zone` | VARCHAR | BASIC_ZONE: zona oficial (7 valores) |
+| `zone_name` | VARCHAR | ZONE_NAME: sector lateral del dato ('Left Side', 'Left Side Center', 'Center', 'Right Side Center', 'Right Side', 'Back Court') |
 | `zone_family` | VARCHAR | Aro / Pintura / Media distancia / Triple de esquina / Triple frontal / Campo propio |
+| `zone_sector` | VARCHAR | Sector de la página 2 (14 valores): 'Aro - zona restringida', 'Aro - pintura sin zona restringida', 'Media distancia - esquina izquierda' … 'Triple - esquina derecha', 'Triple - sector sin identificar', 'Campo propio - Backcourt' |
+| `zone_sector_order` | INTEGER | 1–14, para ordenar los sectores en el portal |
 
-- **Por qué BASIC_ZONE:** es la zona oficial de la NBA y la que usan las preguntas 2 y 3 (Restricted Area, Mid-Range, Above the Break 3…). El detalle fino de la cancha lo dan las coordenadas, no hace falta el sector ni el rango.
+**Clave natural: (`basic_zone`, `zone_name`).** Son las 16 combinaciones que existen en los datos.
+
+- **Por qué BASIC_ZONE:** es la zona oficial de la NBA y la que usan las preguntas 2 y 3 (Restricted Area, Mid-Range, Above the Break 3…). Los KPIs por zona (`vw_kpi_zone_season`) se siguen calculando por `basic_zone`.
+- **Por qué `zone_name` y `zone_sector` (agregados el 4/12, pendiente P2):** la página 2 compara la distribución en 14 sectores (cinco de media distancia, cinco de triple, el aro y la pintura, más dos categorías aparte). Antes el portal calculaba ese sector desde los CSV crudos; ahora la clasificación vive en el ETL (`02_clean.py`, tabla `ZONE_SECTORS`), validada contra los números que había dado el portal, y la página solo agrupa por `zone_sector`.
+  - Las etiquetas son las que definió el portal; izquierda/derecha desde la perspectiva del tirador (`referencia.md` #12).
+  - La pintura (`zone_name` Left Side / Center / Right Side) es un solo sector.
+  - Los 141 triples con `zone_name = 'Back Court'` (mitad de cancha, `referencia.md` #15) quedan como 'Triple - sector sin identificar': no se les inventa un ángulo. El portal los muestra aparte, fuera del esquema de la cancha, igual que 'Campo propio - Backcourt'.
+  - `ZONE_RANGE` sigue fuera: sus etiquetas contradicen BASIC_ZONE en esos mismos 141 tiros.
 - **Por qué sin SHOT_TYPE:** la zona es puramente espacial; el valor del tiro sale de `fact_shot.is_three`. Con SHOT_TYPE en la clave aparecerían combinaciones absurdas ("Mid-Range de 3 puntos") por las 91 filas contradictorias.
 - **Por qué no depende de la temporada:** la cancha y la clasificación de zonas son las mismas en ambas temporadas.
 - **Por qué `zone_family`:** junta las dos esquinas (Left/Right Corner 3) y traduce los nombres; son las 6 categorías con las que se cuenta la historia (ver `referencia.md` §5).
@@ -164,7 +174,7 @@ Una *jerarquía* es una cadena de atributos de lo general a lo particular, por l
 
 | Dimensión | Jerarquía (general → particular) | Por qué |
 |---|---|---|
-| Zona | `zone_family` → `basic_zone` | La familia cuenta la historia de un vistazo (la media distancia se vacía, el triple crece); BASIC_ZONE es la zona oficial con los números de `referencia.md` §1 (separa izquierda y derecha de esquina). |
+| Zona | `zone_family` → `basic_zone` → `zone_sector` → `zone_name` | La familia cuenta la historia de un vistazo (la media distancia se vacía, el triple crece); BASIC_ZONE es la zona oficial con los números de `referencia.md` §1 (separa izquierda y derecha de esquina); el sector reparte media distancia y triples por ángulo (página 2); `zone_name` es el dato crudo, solo distinto del sector en la pintura. Cada nivel cuelga de uno solo del nivel de arriba (validado en `05_checks.py`). |
 | Equipo | franquicia (`team_id` / `franchise_name`) → equipo-temporada (`team_key`) | La franquicia une 2004 y 2024 aunque haya cambiado de nombre o ciudad. |
 | Contexto | `period_label` → `quarter`; `time_bucket` aparte | 'OT' agrupa los alargues 5–7. El tramo de tiempo es un eje independiente del cuarto, no un nivel debajo. |
 
@@ -180,7 +190,9 @@ Estrategia: **todo lo que se filtra se consulta sobre `vw_shots_enriched`** (Duc
 
 ### 5.1 `vw_shots_enriched` — un registro por tiro
 
-`shot_id, season_key, season_year, season_label, team_key, team_id, team_name, team_abbr, franchise_name, player_key, player_id, player_name, game_id, zone_key, zone_family, basic_zone, context_key, quarter, period_label, time_bucket, time_bucket_order, shot_attempt, shot_made, is_three, points, shot_distance, loc_x, loc_y`
+`shot_id, season_key, season_year, season_label, team_key, team_id, team_name, team_abbr, franchise_name, player_key, player_id, player_name, game_id, zone_key, zone_family, basic_zone, zone_name, zone_sector, zone_sector_order, context_key, quarter, period_label, time_bucket, time_bucket_order, shot_attempt, shot_made, is_three, points, shot_distance, loc_x, loc_y`
+
+**Distribución por sector (página 2):** agrupar por `season_year, zone_sector, zone_sector_order`, sumar `shot_attempt` y dividir por el total de la temporada; ordenar por `zone_sector_order`. Los sectores 13 ('Triple - sector sin identificar') y 14 ('Campo propio - Backcourt') van fuera del esquema de la cancha. Funciona con cualquier filtro (franquicia, jugador, contexto), siempre que el total de la temporada se calcule con el mismo filtro.
 
 ### 5.2 `vw_team_games` — grano (equipo-temporada)
 
@@ -261,10 +273,10 @@ El prefijo numérico fija el orden en el menú de Streamlit. Alejo puede renombr
 
 ## 7. Notas para el ETL
 
-- **Orden de carga** (por las FK): `dim_season` → `dim_team` → `dim_player` → `dim_zone` → `dim_context` → `fact_shot` → vistas. Primero `schema.sql`, después `INSERT ... SELECT`, al final `views.sql`.
+- **Orden de carga** (por las FK): `dim_season` → `dim_team` → `dim_player` → `dim_zone` → `dim_context` → `fact_shot` → vistas. Primero `schema.sql`, después la carga de cada tabla, al final `views.sql`.
 - **Trampa de nombres (encontrada en el prototipo):** DuckDB no distingue mayúsculas en los nombres de columna. `SELECT *, MINS_LEFT*60 + SECS_LEFT AS secs_left FROM stg_shots` deja **dos** columnas que se llaman igual y `secs_left` termina valiendo `SECS_LEFT` (0–59): `dim_context` queda con 14 filas en vez de 25, sin ningún error. Usar `SELECT * EXCLUDE (SECS_LEFT), ...` o listar las columnas.
 - Columnas del CSV que no entran al modelo: ver `referencia.md` §7 (columna "Destino").
-- **Cardinalidades esperadas** (para `05_checks.py`): `dim_season` 2, `dim_team` 59, `dim_player` 1.007, `dim_zone` 7, `dim_context` 25, `fact_shot` 408.504, `vw_team_games` 59 filas con `games` = 82.
+- **Cardinalidades esperadas** (para `05_checks.py`): `dim_season` 2, `dim_team` 59, `dim_player` 1.007, `dim_zone` 16 (7 `basic_zone`, 14 `zone_sector`), `dim_context` 25, `fact_shot` 408.504, `vw_team_games` 59 filas con `games` = 82.
 - Además: `fact_shot.season_key` igual al `season_key` de su equipo; cada `game_id` con una sola temporada y exactamente 2 equipos.
 
 ---

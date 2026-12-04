@@ -28,10 +28,14 @@ CREATE TABLE dim_player (
 );
 
 CREATE TABLE dim_zone (
-  zone_key       INTEGER PRIMARY KEY,
-  basic_zone     VARCHAR NOT NULL UNIQUE,   -- BASIC_ZONE (clave natural): 7 filas
-  zone_family    VARCHAR NOT NULL           -- Aro / Pintura / Media distancia /
+  zone_key          INTEGER PRIMARY KEY,
+  basic_zone        VARCHAR NOT NULL,       -- BASIC_ZONE: zona oficial (7 valores)
+  zone_name         VARCHAR NOT NULL,       -- ZONE_NAME: sector lateral del dato ('Left Side Center', ...)
+  zone_family       VARCHAR NOT NULL,       -- Aro / Pintura / Media distancia /
                                             -- Triple de esquina / Triple frontal / Campo propio
+  zone_sector       VARCHAR NOT NULL,       -- sector de la página 2 (14 valores): 'Media distancia - ala izquierda', ...
+  zone_sector_order INTEGER NOT NULL,       -- 1..14, para ordenar los sectores en el portal
+  UNIQUE (basic_zone, zone_name)            -- clave natural: 16 filas
 );
 
 CREATE TABLE dim_context (

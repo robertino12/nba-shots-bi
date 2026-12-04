@@ -11,7 +11,7 @@ SELECT
   f.team_key, t.team_id, t.team_name, t.team_abbr, t.franchise_name,
   f.player_key, p.player_id, p.player_name,
   f.game_id,
-  f.zone_key, z.zone_family, z.basic_zone,
+  f.zone_key, z.zone_family, z.basic_zone, z.zone_name, z.zone_sector, z.zone_sector_order,
   f.context_key, c.quarter, c.period_label, c.time_bucket, c.time_bucket_order,
   f.shot_attempt, f.shot_made, f.is_three, f.points,
   f.shot_distance, f.loc_x, f.loc_y
