@@ -96,20 +96,19 @@ Todo el ETL está hecho en pandas; DuckDB es solo el destino. Los intermedios (`
 
 ## Paso 4B — Portal (B), en paralelo con 4A
 
-**Objetivo:** resolver la parte visual difícil (cancha + shot chart) antes de que exista la base, trabajando sobre los CSV crudos.
+**Objetivo:** construir la visualización espacial y conectarla al modelo dimensional, sin depender de los CSV crudos desde el portal.
 
 **Tareas:**
 1. `app/court.py`: `draw_court(fig)` agrega la cancha con `fig.add_shape(...)`, en pies (`referencia.md` sección 6).
-2. Probarla con un scatter de 5.000 tiros: "Corner 3" en las esquinas y "Restricted Area" bajo el aro.
-3. Shot chart como heatmap: `go.Histogram2d` o `px.density_heatmap` sobre LOC_X/LOC_Y, bins de 1,5–2 pies, `LOC_Y <= 47`, **normalizado como % de los tiros de la temporada**.
-4. Mapa de diferencia: grilla de % por temporada con `numpy.histogram2d` (mismos bins), 2024 − 2004, `go.Heatmap` con escala divergente centrada en 0 (rojo = aumentó, azul = bajó, blanco = igual).
-5. Esqueleto: `app/streamlit_app.py` como inicio y `app/pages/` con una página por pregunta.
-6. Filtros en `st.sidebar` (alcance mínimo del enunciado): **franquicia, jugador** (dependiente de la franquicia) y **contexto de juego** (cuarto / tiempo restante). Temporada donde la página no compare ambas.
-7. `app/db.py`: `@st.cache_resource` para la conexión DuckDB (`read_only=True`) y `@st.cache_data` para resultados. Al terminar A, solo cambia esta capa.
-8. `app/theme.py`: colores fijos de 2004 y 2024 (los elige Alejo, pendiente P1 de `decisiones.md`).
+2. Shot charts sobre LOC_X/LOC_Y desde `vw_shots_enriched`, bins de 2 pies y porcentajes normalizados por todos los intentos filtrados de cada temporada.
+3. Mapa de diferencia: misma grilla para ambas temporadas, 2024 − 2004, escala divergente centrada en 0.
+4. Cuatro páginas en `app/pages/`, una por pregunta de investigación.
+5. Filtros de franquicia, jugador, período y momento del período; las tasas usan el mismo filtro en numerador y denominador.
+6. `app/data_access.py` consulta DuckDB en modo lectura y cachea resultados con `@st.cache_data`.
+7. Colores consistentes para 2004 y 2024 en las comparaciones.
 
-**Entregable:** app que corre con `streamlit run app/streamlit_app.py`, con cancha, shot chart, mapa de diferencia y filtros (con datos crudos).
-**Terminado cuando:** el mapa de diferencia muestra claramente el vacío de la media distancia y el crecimiento detrás de la línea de 3.
+**Entregable:** portal ejecutable con `streamlit run app/streamlit_app.py`, sus cuatro páginas y datos leídos desde DuckDB.
+**Terminado cuando:** las páginas comparan los datos del ETL y responden las cuatro preguntas con filtros.
 
 ---
 
@@ -118,13 +117,13 @@ Todo el ETL está hecho en pandas; DuckDB es solo el destino. Los intermedios (`
 **Objetivo:** que el camino completo funcione al menos una vez: base → vista SQL → consulta del portal → gráfico → filtro.
 
 **Tareas:**
-1. Alejo corre `python etl/run_all.py` en su máquina (la base no está en git).
-2. `app/db.py` pasa a leer de la base.
-3. Una página completa (Resumen): KPIs por temporada con filtro por franquicia.
-4. Comparar con `referencia.md` sección 1. Si no coincide, frenar y encontrar el error.
-5. Mergear `etl` y `app` a `main` (cuando Robertino lo indique).
+1. Correr `python etl/run_all.py` para generar la base local (no está en git).
+2. Leer `vw_shots_enriched` desde `app/data_access.py`.
+3. Mostrar KPIs y comparaciones por temporada con filtros.
+4. Contrastar las cifras de liga con `referencia.md` sección 1.
+5. Integrar `app` en `main` cuando Robertino lo indique (pendiente).
 
-**Terminado cuando:** cambiar el filtro de franquicia cambia los KPIs y los totales de liga coinciden.
+**Terminado cuando:** cambiar los filtros cambia las consultas y los totales de liga coinciden con la referencia.
 **Riesgo principal del proyecto:** que ETL y portal se junten recién al final. Este paso está para evitarlo.
 
 ---
@@ -134,20 +133,20 @@ Todo el ETL está hecho en pandas; DuckDB es solo el destino. Los intermedios (`
 Una página por pregunta de investigación, todas leyendo de la base.
 
 **Página 1 — Distribución de tiros (pregunta 1)**
-- KPIs con `st.metric` (valor 2024 + delta vs 2004): % de triples, FG%, eFG%, puntos por tiro, FGA y 3PA por partido.
+- KPIs con `st.metric` (valor 2024 + delta vs 2004): % de triples, FG%, eFG%, puntos por tiro, FGA y 3PA por equipo y partido.
 - Barras apiladas al 100%: tiros de 2 vs de 3 por temporada.
 - Barras apiladas al 100% por familia de zona.
 
 **Página 2 — Desplazamiento espacial (pregunta 2)**
-- Dos shot charts lado a lado (`st.columns(2)`), misma escala de color.
-- Mapa de diferencia debajo, como gráfico protagonista.
-- Variación de % de tiros por familia de zona, mostrando explícitamente que la Restricted Area **no** sube (contra la hipótesis de la pregunta; ver `decisiones.md`).
-- Filtros de franquicia y jugador (p. ej. mismo equipo en 2004 vs 2024).
+- Mapa sectorial y mapa de diferencia basados en `zone_sector` y `zone_sector_order` de `vw_shots_enriched`.
+- Las participaciones se calculan sobre el total de la temporada con los mismos filtros y se ordenan con el orden del ETL.
+- Los sectores 13 (triple sin identificar) y 14 (Backcourt) se muestran fuera del esquema de cancha.
+- Indicadores de media distancia, Restricted Area y triple frontal; se ve que la media distancia cae y la Restricted Area no aumenta.
+- Heatmaps por coordenadas desde la base, disponibles como detalle expandible.
 
 **Página 3 — Eficiencia por zona (pregunta 3)**
 - Barras agrupadas: FG% por familia de zona, 2004 vs 2024.
-- Puntos por tiro por zona (la métrica que explica el cambio).
-- Opcional: burbujas X = % de tiros en la zona, Y = puntos por tiro, una por zona y temporada, con flecha 2004 → 2024.
+- Puntos por tiro por familia de zona (la métrica que explica el cambio).
 
 **Página 4 — Impacto en franquicias y jugadores (pregunta 4)**
 - Ranking de franquicias por 3PA por partido en cada temporada (barras horizontales o dumbbell chart).

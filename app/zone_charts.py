@@ -9,37 +9,6 @@ from plotly.colors import sample_colorscale
 
 from court import draw_court
 
-_ZONE_ORDER = [
-    "Aro - zona restringida",
-    "Aro - pintura sin zona restringida",
-    "Media distancia - esquina izquierda",
-    "Media distancia - ala izquierda",
-    "Media distancia - centro",
-    "Media distancia - ala derecha",
-    "Media distancia - esquina derecha",
-    "Triple - esquina izquierda",
-    "Triple - ala izquierda",
-    "Triple - frontal",
-    "Triple - ala derecha",
-    "Triple - esquina derecha",
-    "Triple - sector sin identificar",
-    "Campo propio - Backcourt",
-]
-
-_MID_RANGE_SECTORS = {
-    "Left Side": "Media distancia - esquina izquierda",
-    "Left Side Center": "Media distancia - ala izquierda",
-    "Center": "Media distancia - centro",
-    "Right Side Center": "Media distancia - ala derecha",
-    "Right Side": "Media distancia - esquina derecha",
-}
-_ABOVE_BREAK_SECTORS = {
-    "Left Side Center": "Triple - ala izquierda",
-    "Center": "Triple - frontal",
-    "Right Side Center": "Triple - ala derecha",
-    "Back Court": "Triple - sector sin identificar",
-}
-_COURT_ZONE_ORDER = _ZONE_ORDER[:12]
 _COURT_ZONE_LABELS = {
     "Aro - zona restringida": (0, 7.3, "Aro restringido"),
     "Aro - pintura sin zona restringida": (0, 14.4, "Pintura no RA"),
@@ -54,51 +23,32 @@ _COURT_ZONE_LABELS = {
     "Triple - ala derecha": (15, 33, "3P ala D"),
     "Triple - esquina derecha": (22.5, 4, "3P esq."),
 }
+_COURT_ZONE_ORDER = list(_COURT_ZONE_LABELS)
 _COURT_MAP_RESOLUTION = 0.25
 _HOOP_Y = 5.25
 _THREE_POINT_RADIUS = 23.75
 _CORNER_X = 22
 
 
-def _zone_shares(shots: pd.DataFrame) -> pd.Series:
-    required_columns = {"BASIC_ZONE", "ZONE_NAME"}
-    missing_columns = required_columns.difference(shots.columns)
+def _zone_shares(sectors: pd.DataFrame) -> pd.Series:
+    required_columns = {"zone_sector", "zone_sector_order", "pct_of_season"}
+    missing_columns = required_columns.difference(sectors.columns)
     if missing_columns:
-        raise ValueError(f"Missing zone columns: {sorted(missing_columns)}")
-    if shots.empty:
+        raise ValueError(f"Missing sector columns: {sorted(missing_columns)}")
+    if sectors.empty:
         raise ValueError("Cannot compare zones for an empty season.")
 
-    basic_zone = shots["BASIC_ZONE"]
-    zone_name = shots["ZONE_NAME"]
-    labels = pd.Series(index=shots.index, dtype="object")
-    labels.loc[basic_zone.eq("Restricted Area")] = "Aro - zona restringida"
-    labels.loc[basic_zone.eq("In The Paint (Non-RA)")] = (
-        "Aro - pintura sin zona restringida"
-    )
-    labels.loc[basic_zone.eq("Left Corner 3")] = "Triple - esquina izquierda"
-    labels.loc[basic_zone.eq("Right Corner 3")] = "Triple - esquina derecha"
-    labels.loc[basic_zone.eq("Backcourt")] = "Campo propio - Backcourt"
+    ordered = sectors.sort_values("zone_sector_order")
+    if ordered["zone_sector_order"].duplicated().any():
+        raise ValueError("Each zone sector must have a unique order.")
+    if ordered["zone_sector"].duplicated().any():
+        raise ValueError("Each zone sector must have a unique label.")
+    if ordered["pct_of_season"].isna().any():
+        raise ValueError("Zone-sector percentages must not be null.")
 
-    for source_name, label in _MID_RANGE_SECTORS.items():
-        labels.loc[basic_zone.eq("Mid-Range") & zone_name.eq(source_name)] = label
-    for source_name, label in _ABOVE_BREAK_SECTORS.items():
-        labels.loc[basic_zone.eq("Above the Break 3") & zone_name.eq(source_name)] = (
-            label
-        )
-
-    unclassified = labels.isna()
-    if unclassified.any():
-        pairs = (
-            shots.loc[unclassified, ["BASIC_ZONE", "ZONE_NAME"]]
-            .drop_duplicates()
-            .to_dict("records")
-        )
-        raise ValueError(f"Unclassified BASIC_ZONE/ZONE_NAME combinations: {pairs}")
-
-    return (
-        labels.value_counts(normalize=True)
-        .reindex(_ZONE_ORDER, fill_value=0)
-        .mul(100)
+    return pd.Series(
+        ordered["pct_of_season"].to_numpy(dtype=np.float64),
+        index=ordered["zone_sector"].tolist(),
     )
 
 
@@ -109,7 +59,7 @@ def _format_percentage(value: float) -> str:
 
 
 def _court_zone_grid() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Genera sectores esquemáticos; los porcentajes oficiales salen del CSV."""
+    """Genera sectores esquemáticos; los porcentajes oficiales salen del ETL."""
     x_values = np.arange(
         -25 + _COURT_MAP_RESOLUTION / 2,
         25,
@@ -225,12 +175,14 @@ def _build_court_figure(
 
 
 def build_zone_comparison(
-    shots_2004: pd.DataFrame,
-    shots_2024: pd.DataFrame,
+    sectors_2004: pd.DataFrame,
+    sectors_2024: pd.DataFrame,
 ) -> tuple[go.Figure, go.Figure, go.Figure, str]:
-    """Compara ambas temporadas sobre la cancha y muestra el cambio en puntos porcentuales."""
-    shares_2004 = _zone_shares(shots_2004)
-    shares_2024 = _zone_shares(shots_2024)
+    """Compara sectores del ETL sobre la cancha y muestra el cambio en puntos porcentuales."""
+    shares_2004 = _zone_shares(sectors_2004)
+    shares_2024 = _zone_shares(sectors_2024)
+    if not shares_2004.index.equals(shares_2024.index):
+        raise ValueError("Both seasons must have the same ordered zone sectors.")
 
     visible_max = max(
         float(shares_2004.loc[_COURT_ZONE_ORDER].max()),
@@ -256,6 +208,7 @@ def build_zone_comparison(
     )
 
     difference = shares_2024 - shares_2004
+    zone_order = difference.index.tolist()
     limit = max(float(np.abs(difference).max()), np.finfo(np.float64).eps)
     colors = [
         "#999999"
@@ -270,7 +223,7 @@ def build_zone_comparison(
     difference_figure = go.Figure(
         go.Bar(
             x=difference.to_numpy(),
-            y=_ZONE_ORDER,
+            y=zone_order,
             orientation="h",
             marker_color=colors,
             text=delta_labels,
@@ -294,18 +247,17 @@ def build_zone_comparison(
     )
     difference_figure.update_yaxes(
         categoryorder="array",
-        categoryarray=_ZONE_ORDER,
+        categoryarray=zone_order,
         autorange="reversed",
     )
+    outside_sectors = zone_order[12:]
     outside_map_note = (
-        "Fuera del esquema: triple sin sector "
-        f"{_format_percentage(float(shares_2004['Triple - sector sin identificar']))} "
-        f"(2004) y "
-        f"{_format_percentage(float(shares_2024['Triple - sector sin identificar']))} "
-        "(2024); Backcourt "
-        f"{_format_percentage(float(shares_2004['Campo propio - Backcourt']))} "
-        f"(2004) y "
-        f"{_format_percentage(float(shares_2024['Campo propio - Backcourt']))} "
-        "(2024)."
+        "Fuera del esquema: "
+        + "; ".join(
+            f"{sector}: {_format_percentage(float(shares_2004[sector]))} (2004), "
+            f"{_format_percentage(float(shares_2024[sector]))} (2024)"
+            for sector in outside_sectors
+        )
+        + "."
     )
     return court_2004, court_2024, difference_figure, outside_map_note
