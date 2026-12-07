@@ -7,6 +7,28 @@ Comparamos todos los tiros de temporada regular de la NBA en 2003-04 y
 preguntas: qué tiros se eligen, dónde se lanzan, qué tan efectivos son y quiénes
 lideran el cambio.
 
+## Guion del storytelling (Paso 7)
+
+El portal se recorre como una historia de cinco pasos. Cada página abre con
+su **mensaje** (la conclusión, calculada con los datos filtrados) y una línea
+de **qué mirar**, y cierra con un enlace al paso siguiente.
+
+| Paso | Dónde | Mensaje |
+|---|---|---|
+| Portada | `streamlit_app.py` | Pregunta central y 3 cifras: triples 18,7% → 39,5%, media distancia 35,6% → 11,2%, eFG% 47,1% → 54,7% |
+| 1. Qué cambió | Página 1 | El triple duplica su peso (×2,4 triples por equipo y partido) |
+| 2. Dónde | Página 2 | Se vacía la media distancia y crecen los triples |
+| 3. Por qué tiene sentido | Página 3 | Puntos por tiro: aro 1,33, triple de esquina 1,17, frontal 1,08, media distancia 0,84 (2024) |
+| 4. Quiénes | Página 4 | Todas las franquicias suben; en 2024 la que menos triples tira supera a la que más tiraba en 2004 |
+| 5. Qué hacer | Página 5 | Recomendaciones para un cuerpo técnico y límites del análisis |
+
+Los gráficos no llevan anotaciones (cuadros con flecha): el mensaje está en
+el texto de arriba de cada página.
+
+**Colores:** 2004 es siempre azul (`#2166AC`) y 2024 rojo (`#B2182B`),
+definidos en `app/story.py`. En el gráfico apilado de la página 1, los mismos
+colores marcan tiros de 2 (azul) y de 3 (rojo).
+
 ## Recorrido página por página
 
 ### 1. Distribución de tiros
@@ -61,8 +83,6 @@ de triple por partido y aumentaron su eficiencia global».
   y gris un cambio pequeño.
 - El ETL define las etiquetas y el orden de los **14 sectores**. Doce aparecen
   sobre la cancha; el triple sin sector y Backcourt se informan aparte.
-- El heatmap desplegable agrega tiros por coordenada. Sus colores son una vista
-  complementaria, no reemplazan los porcentajes oficiales por sector.
 - **Hallazgos:** la media distancia cayó de **35,6% a 11,2%**; los triples de
   esquina subieron de **5,0% a 10,1%**, y el triple frontal de **13,5% a
   29,2%**. La Restricted Area, en cambio, bajó de **31,3% a 29,6%**; la
@@ -72,8 +92,7 @@ de triple por partido y aumentaron su eficiencia global».
   asignarles una ubicación inventada.
 
 **Cómo contarlo:** «Se vacía la media distancia y crecen los triples, sobre
-todo los frontales. No aumentó la Restricted Area: el crecimiento cercano al
-aro está en la pintura fuera de ella».
+todo los frontales».
 
 ### 3. Eficiencia por zona
 
@@ -113,12 +132,24 @@ porcentaje parecido».
 jugadores concretos; volumen y eficiencia se leen juntos, no como si fueran lo
 mismo».
 
+### 5. Conclusiones
+
+**Pregunta:** ¿qué le aporta esto a la toma de decisiones?
+
+- Resume los cuatro hallazgos con cifras de liga (esta página no tiene filtros).
+- **Recomendaciones:** construir el ataque sobre el aro y el triple; dentro del
+  triple, buscar la esquina (rinde más que el frontal y es solo el 10% de los
+  tiros); valorar a los tiradores; usar la media distancia como recurso.
+- **Ojo:** el tiro más rentable es el **aro** (1,33 puntos por tiro), no el
+  triple de esquina (1,17), que es el triple más rentable.
+
+**Cómo contarlo:** «La liga no tira más triples por moda: los movió hacia los
+tiros que más puntos dan por intento, y eso subió el eFG% casi 8 puntos».
+
 ## Cierre y cautelas
 
 La historia que conectan las páginas es: **más triples, menos media distancia,
 mayor eficiencia global y cambios visibles en quién concentra el volumen**.
-La hipótesis de que aumentaría la Restricted Area no se cumple; sí crece la
-pintura fuera de ella.
 
 Es una comparación descriptiva entre dos temporadas, no una prueba de que una
 causa específica haya producido los cambios. Los filtros de franquicia,

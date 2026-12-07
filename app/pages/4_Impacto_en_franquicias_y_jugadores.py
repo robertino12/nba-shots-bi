@@ -8,13 +8,15 @@ from data_access import (
     load_player_impact,
     render_shot_filters,
 )
+from story import (
+    render_filtered_notice,
+    render_next_step,
+    render_story_intro,
+    season_color,
+)
 
 
 st.title("Impacto en franquicias y jugadores")
-st.markdown(
-    "¿Quiénes impulsaron el cambio de volumen? El ranking compara triples por "
-    "partido de franquicia y los líderes individuales de cada temporada."
-)
 filters = render_shot_filters(
     "impact",
     include_franchise=False,
@@ -29,6 +31,42 @@ if franchises.empty or players.empty:
 
 league_average = franchises.groupby("season_year")["fg3a_per_game"].mean()
 years = league_average.index.tolist()
+
+if len(years) > 1:
+    per_franchise = franchises.pivot(
+        index="franchise_name",
+        columns="season_year",
+        values="fg3a_per_game",
+    ).dropna()
+    change = per_franchise[years[-1]] - per_franchise[years[0]]
+    riser = change.idxmax()
+    least = change.idxmin()
+    leader_old = players.loc[players["season_year"].eq(years[0])].iloc[0]
+    leader_new = players.loc[players["season_year"].eq(years[-1])].iloc[0]
+    headline = (
+        f"Todas las franquicias tiran más triples: la que menos subió ({least}) "
+        f"sumó {change[least]:+.1f} por partido y la que más ({riser}), "
+        f"{change[riser]:+.1f}. El líder individual pasó de {leader_old['fg3a']:,.0f} "
+        f"triples intentados ({leader_old['player_name']}) a "
+        f"{leader_new['fg3a']:,.0f} ({leader_new['player_name']})."
+    )
+    if change.min() <= 0:
+        headline = (
+            f"La franquicia que más subió fue {riser} ({change[riser]:+.1f} triples "
+            f"por partido). El líder individual pasó de {leader_old['fg3a']:,.0f} "
+            f"triples intentados ({leader_old['player_name']}) a "
+            f"{leader_new['fg3a']:,.0f} ({leader_new['player_name']})."
+        )
+else:
+    headline = "Con estos filtros solo hay datos de una temporada."
+render_story_intro(
+    "Paso 4 de la historia · Quiénes lo lideraron",
+    headline,
+    "la escala de los dos rankings: compará el primer equipo de 2004 con el "
+    "décimo de 2024. En las tablas, cuántos triples intenta un líder de cada "
+    "temporada.",
+)
+render_filtered_notice(filters)
 if len(years) > 1:
     latest, previous = league_average.iloc[-1], league_average.iloc[0]
     st.metric(
@@ -53,7 +91,7 @@ for column, year in zip(team_columns, years):
             x=top_franchises["fg3a_per_game"],
             y=top_franchises["franchise_name"],
             orientation="h",
-            marker_color="#2166AC" if year == 2004 else "#B2182B",
+            marker_color=season_color(year),
             text=top_franchises["fg3a_per_game"].map(lambda value: f"{value:.1f}"),
             textposition="outside",
             cliponaxis=False,
@@ -105,4 +143,9 @@ for column, year in zip(player_columns, years):
 st.caption(
     "Los líderes individuales se ordenan por intentos de triple (3PA); 3P% y "
     "eFG% agregan eficiencia para contextualizar el volumen."
+)
+
+render_next_step(
+    "pages/5_Conclusiones.py",
+    "Siguiente: qué hacer con estos hallazgos",
 )

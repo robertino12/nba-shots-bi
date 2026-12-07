@@ -4,23 +4,20 @@ import pandas as pd
 import streamlit as st
 
 from data_access import (
-    load_spatial_coordinates,
     load_zone_sectors,
     render_shot_filters,
 )
-from shot_charts import build_shot_heatmaps
+from story import (
+    render_filtered_notice,
+    render_next_step,
+    render_story_intro,
+)
 from zone_charts import build_zone_comparison
 
 
 st.title("Desplazamiento espacial de los tiros")
-st.markdown(
-    "¿Dónde se movió el volumen de tiro? Los sectores, sus etiquetas y su orden "
-    "provienen del ETL; las comparaciones usan el total de tiros de cada temporada "
-    "que cumple los filtros."
-)
 filters = render_shot_filters("spatial")
 sectors = load_zone_sectors(filters)
-coordinates = load_spatial_coordinates(filters)
 
 available_years = set(sectors["season_year"].tolist())
 if not {2004, 2024}.issubset(available_years):
@@ -56,6 +53,17 @@ restricted_2024 = _sector_share(sectors_2024, (1,))
 above_break_2004 = _sector_share(sectors_2004, (9, 10, 11, 13))
 above_break_2024 = _sector_share(sectors_2024, (9, 10, 11, 13))
 
+render_story_intro(
+    "Paso 2 de la historia · Dónde",
+    f"La media distancia pasó de {midrange_2004:.1f}% a {midrange_2024:.1f}% de "
+    f"los tiros y el triple sobre el arco, de {above_break_2004:.1f}% a "
+    f"{above_break_2024:.1f}%.",
+    "las dos canchas lado a lado (el color se apaga entre la pintura y la línea "
+    "de tres) y el gráfico de cambio: barras azules = sectores que perdieron "
+    "tiros, rojas = sectores que ganaron.",
+)
+render_filtered_notice(filters)
+
 insights = st.columns(3)
 insights[0].metric(
     "Media distancia · 2024",
@@ -73,17 +81,6 @@ insights[2].metric(
     "Above the break 3 · 2024",
     f"{above_break_2024:.1f}%",
     delta=f"{above_break_2024 - above_break_2004:+.1f} pp vs. 2004",
-)
-
-coordinates_2004 = coordinates.loc[
-    coordinates["season_year"].eq(2004), ["LOC_X", "LOC_Y"]
-]
-coordinates_2024 = coordinates.loc[
-    coordinates["season_year"].eq(2024), ["LOC_X", "LOC_Y"]
-]
-heatmap_2004, heatmap_2024, difference_heatmap = build_shot_heatmaps(
-    coordinates_2004,
-    coordinates_2024,
 )
 
 left, right = st.columns(2)
@@ -114,14 +111,7 @@ st.caption(
     f"temporada—: {off_court_note}."
 )
 
-with st.expander("Ver heatmaps por coordenadas"):
-    st.markdown(
-        "Cada celda muestra su proporción sobre todos los intentos filtrados de "
-        "la temporada. Se omiten del dibujo los tiros con `LOC_Y > 47`."
-    )
-    left, right = st.columns(2)
-    with left:
-        st.plotly_chart(heatmap_2004, width="stretch")
-    with right:
-        st.plotly_chart(heatmap_2024, width="stretch")
-    st.plotly_chart(difference_heatmap, width="stretch")
+render_next_step(
+    "pages/3_Eficiencia_por_zona.py",
+    "Siguiente: por qué tiene sentido tirar desde esas zonas",
+)

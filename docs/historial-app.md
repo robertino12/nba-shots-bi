@@ -38,3 +38,23 @@ Este documento registra los cambios realizados en el portal, sus motivos y las v
 - **Cambio:** se reemplazó el gráfico de barras de distribución por dos esquemas de media cancha lado a lado (2004 y 2024). Las 12 zonas espaciales se colorean según su porcentaje del total de intentos y muestran el valor directamente en la cancha. Se conserva debajo el gráfico de cambio en puntos porcentuales y los heatmaps de coordenadas dentro del desplegable.
 - **Comparabilidad:** ambas canchas usan la misma escala de color. La geometría de los sectores es esquemática; las cifras se calculan con la clasificación `BASIC_ZONE` + `ZONE_NAME`. Los tiros de triple sin sector y Backcourt se informan aparte, fuera del esquema.
 - **Verificación:** con los CSV de ambas temporadas se comprobaron las 12 zonas mapeadas y la escala compartida 0–35%. El navegador mostró los porcentajes (por ejemplo, Restricted Area: 31,3% → 29,6%), el cambio en puntos porcentuales, las categorías fuera del mapa (con `<0.1%` cuando corresponde) y los tres heatmaps dentro del desplegable.
+
+## 2026-12-07 — Storytelling (Paso 7)
+
+- **Plan:** Paso 7.
+- **Cambio:** portada (`app/streamlit_app.py`) con la pregunta central, tres cifras de liga leídas de la base y el recorrido con `st.page_link`. Cada página abre con un mensaje calculado con los datos filtrados y una línea de "qué mirar", y cierra con un enlace al paso siguiente. Nueva página `5_Conclusiones.py` (hallazgos, gráfico volumen vs. rendimiento, recomendaciones y límites). Nuevo módulo `app/story.py` con los colores de temporada, la detección de vista de liga y los bloques de texto comunes.
+- **Anotaciones:** se probaron cuadros con flecha en los gráficos de las páginas 1, 2, 3 y 5 y se sacaron porque no aportaban; el mensaje queda en el texto de cada página.
+- **Colores:** 2004/2024 se definen una sola vez en `story.py`. El gráfico apilado de la página 1 mantiene azul para tiros de 2 y rojo para tiros de 3 (se probó pasarlo a grises y se descartó).
+- **Corrección de datos:** el plan decía que el triple de esquina era el tiro más rentable; según la base, en 2024 el aro rinde 1,33 puntos por tiro y el triple de esquina 1,17. Las recomendaciones se escribieron con la cifra correcta.
+- **Verificación:** Streamlit AppTest de la portada y las cinco páginas (navegando desde el punto de entrada con `switch_page`) sin excepciones, con y sin filtros (Boston Celtics + 4Q). Las cifras de la portada (39,5%, 11,2%, 54,7%) coinciden con `referencia.md`.
+
+## 2026-12-07 — Se quitan los heatmaps por coordenadas de la página 2
+
+- **Cambio:** se eliminó el desplegable "Ver heatmaps por coordenadas" de `2_Desplazamiento_espacial.py`, junto con la carga de coordenadas que solo usaba esa sección. La página queda con las canchas por sector, el gráfico de cambio y los indicadores.
+- **Motivo:** decisión del equipo; el análisis espacial se cuenta con los sectores del ETL.
+- **Sin uso desde este cambio:** `app/shot_charts.py` y `load_spatial_coordinates` en `app/data_access.py` (no se borraron).
+
+## 2026-12-07 — Conclusiones sin gráfico
+
+- **Cambio:** se quitó de `5_Conclusiones.py` el gráfico de dispersión "Volumen ganado o perdido vs. rendimiento de cada zona" y su nota. La página queda con hallazgos, recomendaciones y límites en texto. También se quitó de la presentación.
+- **Motivo:** decisión del equipo: el gráfico resultaba rebuscado.

@@ -1,0 +1,12 @@
+<section id="stack" data-transition="fade">
+<p class="eyebrow">Stack</p>
+<h2 style="margin-bottom:24px">Cada herramienta, elegida por el problema</h2>
+<table class="data rise">
+<tr><th style="width:22%">Elegimos</th><th style="width:26%">En lugar de</th><th>Por qué</th></tr>
+<tr><td class="strong">Python + pandas (ETL)</td><td>Pentaho, Spark</td><td>Todo queda como código versionado y reproducible. 408 mil filas (~80 MB) entran en memoria: Spark no hace falta</td></tr>
+<tr><td class="strong">DuckDB (base dimensional)</td><td>PostgreSQL, SQLite</td><td>Columnar, ideal para agregar; sin servidor, es un archivo; SQL completo con vistas y funciones de ventana</td></tr>
+<tr><td class="strong">Streamlit + Plotly (portal)</td><td>Power BI, Grafana, Tableau</td><td>El shot chart sobre una cancha dibujada necesita control total; filtros y páginas en Python puro</td></tr>
+<tr><td class="strong">Sin orquestador</td><td>Airflow, Prefect</td><td>Datos históricos que no cambian: run_all.py alcanza. Sería la mejora si los datos se actualizaran a diario</td></tr>
+</table>
+<aside>Presenta: Robertino (≈1:30). La idea: no elegimos por moda sino por el tamaño y la forma del problema. Lo más defendible: DuckDB es analítica y columnar, perfecta para sumar tiros por zona y temporada, y no necesita servidor. Plotly porque la visualización central es una cancha dibujada con sus sectores, algo difícil en Power BI sin plugins.</aside>
+</section>

@@ -39,9 +39,10 @@ FG%, eFG%, 3PA y el resto de métricas, ver [app.md](app.md) y el
 | Pregunta | Página | Contenido y criterio de cálculo |
 |---|---|---|
 | 1. ¿Cómo varió la proporción de tiros de 2 y 3 puntos? | `app/pages/1_Distribucion_de_tiros.py` | Indicadores de triples, FG%, eFG%, puntos por tiro, FGA y 3PA por equipo/partido (o jugador/partido si se filtra uno); composición de tiros de 2/3 y distribución por familias. |
-| 2. ¿Cómo se desplazó espacialmente el mapa de tiros? | `app/pages/2_Desplazamiento_espacial.py` | Canchas comparables, variación por sector y heatmaps de coordenadas. Consume `zone_sector` y `zone_sector_order` del ETL, sin rehacer la clasificación a partir de los CSV. |
+| 2. ¿Cómo se desplazó espacialmente el mapa de tiros? | `app/pages/2_Desplazamiento_espacial.py` | Canchas comparables y variación por sector. Consume `zone_sector` y `zone_sector_order` del ETL, sin rehacer la clasificación a partir de los CSV. |
 | 3. ¿Cómo evolucionó la eficiencia por zona? | `app/pages/3_Eficiencia_por_zona.py` | FG% y puntos por tiro agrupados por familia de zona; los gráficos muestran el tamaño de muestra en el hover. |
 | 4. ¿Qué impacto tuvo el cambio en franquicias y jugadores? | `app/pages/4_Impacto_en_franquicias_y_jugadores.py` | Top 10 franquicias por triples intentados por partido y top 10 jugadores por 3PA en cada temporada, con 3P% y eFG% de contexto. |
+| Cierre: toma de decisiones | `app/pages/5_Conclusiones.py` | Hallazgos, recomendaciones y límites. Sin filtros (cifras de liga). |
 
 ### Filtros, denominadores y lectura de la página espacial
 
@@ -62,17 +63,13 @@ FG%, eFG%, 3PA y el resto de métricas, ver [app.md](app.md) y el
 - Los órdenes 13 ("Triple - sector sin identificar") y 14
   ("Campo propio - Backcourt") se muestran en la leyenda y el resumen, fuera
   de la cancha esquemática. La pintura sigue como un único sector.
-- Los mapas de coordenadas usan bins de 2 pies y una escala compartida; omiten
-  del dibujo posiciones con `LOC_Y > 47`, pero las normalizan sobre todos los
-  intentos filtrados de la temporada.
 
 ### Hallazgos de referencia para el storytelling
 
 - Los triples pasan de **18,7%** a **39,5%** del volumen; los intentos de
   triple por equipo y partido pasan de **14,9** a **35,1**.
 - La media distancia baja de **35,65%** a **11,24%**.
-- La Restricted Area baja de **31,27%** a **29,57%**: no se confirma la
-  hipótesis de que su participación aumente.
+- La Restricted Area pasa de **31,27%** a **29,57%**.
 - Los tiros etiquetados "Back Court" sin sector pasan de **109** a **32**;
   se mantienen separados en vez de asignarles un ángulo no disponible.
 - El ETL registró **55/55 validaciones en verde**. La página 2 se contrastó
@@ -88,9 +85,10 @@ FG%, eFG%, 3PA y el resto de métricas, ver [app.md](app.md) y el
 - [x] Paso 4B — Portal, integrado con `vw_shots_enriched` en la rama `app`
 - [x] Paso 5 — MVP de punta a punta (ETL, consultas y filtros comprobados en `app`)
 - [x] Paso 6 — Cuatro páginas del portal, una por pregunta de investigación
-- [ ] Paso 7 — Storytelling
-- [ ] Pasos 8–10 — Deploy + video, presentación, extensiones
+- [x] Paso 7 — Storytelling (portada, mensaje por página y `5_Conclusiones.py`; guion en `app.md`)
+- [x] Paso 9 — Presentación (19 diapositivas con notas; fuente en `presentacion/`, capturas en `docs/img/app/`)
+- [ ] Pasos 8 y 10 — Deploy + video (fuera de alcance por decisión del equipo), extensiones
 
-Pendientes: preparar el storytelling y las entregas de los pasos 8–10; integrar
-`app` en `main` cuando Robertino lo indique. Ver también `decisiones.md`,
+Pendientes: las entregas de los pasos 8–10 (la presentación reutiliza el guion
+de `app.md`). Ver también `decisiones.md`,
 sección 4.

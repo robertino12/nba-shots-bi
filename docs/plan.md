@@ -159,13 +159,13 @@ Una página por pregunta de investigación, todas leyendo de la base.
 
 ---
 
-## Paso 7 — Storytelling
+## Paso 7 — Storytelling — HECHO 7/12, ver `app.md` (guion)
 
 **Objetivo:** que portal y presentación cuenten una historia y aporten a la toma de decisiones (lo pide la consigna).
 
 **Hilo narrativo:**
 1. **Qué cambió:** los triples pasaron de 18,7% a 39,5% de los tiros; 2,4 veces más triples por partido.
-2. **Dónde:** la media distancia se vació (35,6% → 11,2%). Los triples se duplicaron: el frontal (13,5% → 29,2%) es el que más volumen ganó y el de esquina también se duplicó (5,0% → 10,1%). El tiro cerca del aro se mantiene: la Restricted Area incluso baja un poco (31,3% → 29,6%), contra la hipótesis de la pregunta 2, mientras crece la pintura. Imagen: el mapa de diferencia.
+2. **Dónde:** la media distancia se vació (35,6% → 11,2%). Los triples se duplicaron: el frontal (13,5% → 29,2%) es el que más volumen ganó y el de esquina también se duplicó (5,0% → 10,1%). Cerca del aro, la Restricted Area pasa de 31,3% a 29,6% y crece la pintura. Imagen: el mapa de diferencia.
 3. **Por qué tiene sentido:** puntos por tiro por zona (mid-range ~0,76; triple de esquina ~1,14). La liga optimizó hacia los tiros más rentables; eFG% de 47,1% a 54,7%.
 4. **Quiénes lo lideraron:** franquicias y jugadores con mayor cambio (página 4).
 5. **Para la toma de decisiones:** qué le diría esto a un cuerpo técnico: priorizar aro y triple (sobre todo el de esquina, el más rentable); valorar a los tiradores; usar el mid-range como recurso y no como base del ataque.
@@ -174,12 +174,12 @@ Una página por pregunta de investigación, todas leyendo de la base.
 - Texto de 2–3 líneas arriba de cada página explicando qué mirar.
 - Anotaciones en los gráficos clave (`fig.add_annotation`), p. ej. "la media distancia casi desaparece" en el mapa de diferencia.
 - Colores fijos para 2004 y 2024 en todo el portal.
-- Página o sección "Notas metodológicas" con las decisiones de `referencia.md` sección 2 (temporadas, franquicias, ACTION_TYPE, duplicados, SHOT_TYPE vs BASIC_ZONE, orientación del eje X).
 
+**Hecho (7/12):** portada con cifras y recorrido; mensaje + "qué mirar" en cada página; sin anotaciones en los gráficos (se probaron y se descartaron); página `5_Conclusiones.py` con recomendaciones y límites; colores en `app/story.py`. Corrección al punto 5 del hilo: el tiro más rentable es el aro (1,33 pts/tiro en 2024); el triple de esquina (1,17) es el triple más rentable.
 ---
 
 ## Después (pasos 8–10, resumen)
 
 - **8. Deploy y video:** agregar `db/nba.duckdb` a `main` con `git add -f` (verificar que pese menos de 100 MB), deploy en share.streamlit.io (`app/streamlit_app.py`), probar desde otro dispositivo, grabar video de 3–5 min. La app se "duerme": abrirla antes de presentar.
-- **9. Presentación (20–25 min):** problema y preguntas → datos → desafíos de integración → arquitectura y stack → modelo estrella → demo → hallazgos → limitaciones y extensiones. Robertino presenta datos, integración, arquitectura y modelo; Alejo, demo y hallazgos. Subir a Moodle.
+- **9. Presentación (20–25 min) — HECHA 7/12:** 19 diapositivas con notas del orador (artifact de Claude, exportable a .pptx/PDF); fuente en `presentacion/project/`, capturas de la app en `docs/img/app/`. Deploy y video (paso 8) quedan fuera por decisión del equipo. Estructura: problema y preguntas → datos → desafíos de integración → arquitectura y stack → modelo estrella → demo → hallazgos → limitaciones y extensiones. Robertino presenta datos, integración, arquitectura y modelo; Alejo, demo y hallazgos. Subir a Moodle.
 - **10. Extensiones:** eFG% (ya en el alcance), clutch (filtrar `quarter >= 4` y `time_bucket = 'Últimos 24 s'` en el portal, excluir Backcourt, mostrar tamaño de muestra: ~2.567 tiros en 2004 y ~1.964 en 2024), posición (usar POSITION_GROUP). Cómo agregar cada una al modelo: `decisiones.md` §5.

@@ -12,8 +12,7 @@ El portal tiene una página por pregunta de investigación:
 1. **Distribución de tiros:** proporción de intentos de 2 y 3 puntos y su
    distribución por familia de zona.
 2. **Desplazamiento espacial:** cambios en la cancha, en los 14 sectores del
-   ETL y en los mapas de calor por coordenadas. La hipótesis de que aumenta la
-   Restricted Area no se confirma: baja levemente.
+   ETL.
 3. **Eficiencia por zona:** FG% y puntos por tiro por familia; esta última
    métrica incorpora el valor adicional de los triples.
 4. **Impacto en franquicias y jugadores:** franquicias con más triples por

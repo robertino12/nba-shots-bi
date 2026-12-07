@@ -8,13 +8,15 @@ from data_access import (
     load_zone_family_mix,
     render_shot_filters,
 )
+from story import (
+    render_filtered_notice,
+    render_next_step,
+    render_story_intro,
+    season_color,
+)
 
 
 st.title("Distribución de tiros")
-st.markdown(
-    "¿Cómo cambió la selección de tiros entre 2004 y 2024? Compará la proporción "
-    "de intentos de dos y tres puntos y cómo se distribuyen por familia de zona."
-)
 filters = render_shot_filters("distribution")
 summary = load_season_summary(filters)
 family_mix = load_zone_family_mix(filters)
@@ -32,6 +34,22 @@ latest_year = available_years[-1]
 latest = summary_by_year.loc[latest_year]
 previous = summary_by_year.loc[available_years[0]] if len(available_years) > 1 else None
 volume_subject = "jugador" if filters.player_name else "equipo"
+
+if previous is not None:
+    headline = (
+        f"El triple pasó de {previous['pct_three']:.1%} a {latest['pct_three']:.1%} "
+        f"de los tiros, y los triples por {volume_subject} y partido de "
+        f"{previous['fg3a_per_team_game']:.1f} a {latest['fg3a_per_team_game']:.1f}."
+    )
+else:
+    headline = f"Con estos filtros solo hay datos de {latest_year}."
+render_story_intro(
+    "Paso 1 de la historia · Qué cambió",
+    headline,
+    "la parte roja (triples) del gráfico apilado y, debajo, qué familias de "
+    "zona pierden peso (media distancia) y cuáles ganan (triples y pintura).",
+)
+render_filtered_notice(filters)
 
 metric_columns = st.columns(6)
 metric_columns[0].metric(
@@ -145,7 +163,7 @@ for year in sorted(family_mix["season_year"].unique()):
             y=family_order,
             x=family_rows["pct_of_season"],
             orientation="h",
-            marker_color="#2166AC" if year == 2004 else "#B2182B",
+            marker_color=season_color(year),
             texttemplate="%{x:.1f}%",
             textposition="outside",
             cliponaxis=False,
@@ -185,4 +203,9 @@ st.caption(
     "Cada barra es el porcentaje de todos los tiros de esa temporada y filtros "
     "que pertenece a la familia; no es el porcentaje de acierto. Pasá el cursor "
     "para ver también la cantidad de intentos."
+)
+
+render_next_step(
+    "pages/2_Desplazamiento_espacial.py",
+    "Siguiente: dónde se movieron esos tiros en la cancha",
 )

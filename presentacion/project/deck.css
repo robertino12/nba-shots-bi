@@ -1,0 +1,184 @@
+:root {
+  --navy: #1E1B18;
+  --cream: #F7F5F0;
+  --paper: #FFFFFF;
+  --ink: #1E1B18;
+  --body: #4A5568;
+  --muted: #6B7280;
+  --blue: #2166AC;
+  --red: #B2182B;
+  --line: #D9D4C7;
+  --soft: #EDE9DF;
+  --on-dark: #F7F5F0;
+  --on-dark-body: #D6CEC3;
+}
+
+section {
+  padding: 128px;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'Public Sans', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+section.dark { background: var(--navy); color: var(--on-dark); }
+section.accent { background: var(--red); color: var(--on-dark); }
+
+/* Type scale: 120 / 72 / 44 / 32 / 24 */
+.eyebrow {
+  font-family: 'Public Sans', Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--red);
+  margin: 0 0 16px 0;
+}
+section.dark .eyebrow { color: #F2A3AE; }
+h1 {
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 120px;
+  font-weight: 600;
+  line-height: 1.02;
+  margin: 0;
+}
+h2 {
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 1.08;
+  margin: 0 0 40px 0;
+}
+h3 {
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0 0 12px 0;
+  color: var(--ink);
+}
+.lead {
+  font-size: 32px;
+  line-height: 1.4;
+  color: var(--body);
+  margin: 0;
+}
+section.dark .lead { color: var(--on-dark-body); }
+.body {
+  font-size: 24px;
+  line-height: 1.45;
+  color: var(--body);
+  margin: 0;
+}
+.small {
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--muted);
+  margin: 0;
+}
+.y04 { color: var(--blue); }
+.y24 { color: var(--red); }
+
+/* Layout helpers */
+.row { display: flex; flex-direction: row; gap: 48px; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1; }
+.center { align-items: center; }
+
+/* Screenshots from the app */
+.shot {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shot img { object-fit: contain; }
+.cap {
+  font-size: 24px;
+  color: var(--muted);
+  margin: 12px 0 0 0;
+}
+
+/* Big numbers */
+.stat { margin: 0 0 32px 0; }
+.stat .num {
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 1.05;
+  margin: 0;
+}
+.stat .label {
+  font-size: 24px;
+  line-height: 1.4;
+  color: var(--body);
+  margin: 4px 0 0 0;
+}
+section.dark .stat .label { color: var(--on-dark-body); }
+
+/* Cards */
+.cards { display: grid; gap: 24px; }
+.cards.three { grid-template-columns: 1fr 1fr 1fr; }
+.cards.two { grid-template-columns: 1fr 1fr; }
+.cards.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 32px;
+}
+.card .num-tag {
+  font-family: 'Oswald', 'Arial Narrow', Arial, sans-serif;
+  font-size: 44px;
+  font-weight: 600;
+  color: var(--red);
+  margin: 0 0 8px 0;
+  line-height: 1;
+}
+.card .body { margin: 0; }
+
+/* Tables */
+table.data { border-collapse: collapse; width: 100%; }
+table.data th {
+  font-family: 'Public Sans', Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--ink);
+  padding: 12px 20px;
+  border-bottom: 3px solid var(--ink);
+}
+table.data td {
+  font-size: 24px;
+  line-height: 1.35;
+  color: var(--body);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+table.data td.strong { color: var(--ink); font-weight: 600; }
+
+/* Presenter tag */
+.who {
+  position: absolute;
+  right: 128px;
+  top: 64px;
+  width: 600px;
+  text-align: right;
+  font-size: 24px;
+  color: var(--muted);
+  margin: 0;
+}
+section.dark .who { color: var(--on-dark-body); }
+
+/* Motion: content arrives softly */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+.rise { animation: rise 600ms ease-out both; }
+.d1 { animation-delay: 150ms; }
+.d2 { animation-delay: 300ms; }
+.d3 { animation-delay: 450ms; }
