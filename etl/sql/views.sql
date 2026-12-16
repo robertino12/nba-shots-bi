@@ -1,4 +1,4 @@
--- Vistas que consume el portal (contrato: docs/modelo.md, sección 5).
+-- Vistas que consume el portal.
 -- Se crean después de cargar fact_shot.
 -- Regla: los porcentajes siempre como cociente de sumas, nunca promedio de porcentajes.
 

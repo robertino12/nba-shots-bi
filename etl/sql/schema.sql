@@ -1,9 +1,8 @@
--- Esquema estrella del proyecto (contrato: docs/modelo.md).
+-- Esquema estrella del proyecto.
 -- Se ejecuta sobre una base vacía; las dimensiones se crean antes que la tabla
 -- de hechos y dim_season antes que dim_team, por las claves foráneas.
 -- Grano de fact_shot: un tiro de campo intentado.
--- Elementos que se sacaron del modelo (acción, posición, partido, detalle de zona):
--- ver docs/decisiones.md, sección 5.
+-- Acción, posición y detalle de zona no se modelan; el partido queda como dimensión degenerada.
 
 CREATE TABLE dim_season (
   season_key     INTEGER PRIMARY KEY,
@@ -48,7 +47,7 @@ CREATE TABLE dim_context (
 );
 
 CREATE TABLE fact_shot (
-  shot_id        BIGINT  PRIMARY KEY,       -- ROW_NUMBER() con ORDER BY fijo (docs/modelo.md)
+  shot_id        BIGINT  PRIMARY KEY,       -- ROW_NUMBER() con ORDER BY fijo
   season_key     INTEGER NOT NULL REFERENCES dim_season  (season_key),
   team_key       INTEGER NOT NULL REFERENCES dim_team    (team_key),
   player_key     INTEGER NOT NULL REFERENCES dim_player  (player_key),

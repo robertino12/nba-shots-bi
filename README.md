@@ -141,15 +141,10 @@ data/interim/          Parquet de staging e intermedios (generados por ETL)
 etl/                   Pipeline pandas, DDL, vistas y validaciones
 db/nba.duckdb          Modelo estrella y vistas (generado por ETL)
 app/                   Portal Streamlit, consultas DuckDB y gráficos Plotly
-docs/                  Diseño, decisiones, contrato, referencias y guía del ETL
 notebooks/             Análisis exploratorio
 ```
 
 La app consulta DuckDB en modo solo lectura mediante [app/data_access.py](app/data_access.py).
-El detalle de las cuatro preguntas y los resultados de referencia están en
-[docs/enunciado.md](docs/enunciado.md); la guía completa de documentos y el
-estado del proyecto están en [docs/README.md](docs/README.md). Para preparar la
-exposición, consultar la [guía breve de las páginas y sus hallazgos](docs/app.md).
 
 ## Validación local
 

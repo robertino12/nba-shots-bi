@@ -111,8 +111,7 @@ def build_checks(t: dict[str, pd.DataFrame], stg: pd.DataFrame) -> list[tuple[st
         for key, year, expected in ((1, 2004, v04), (2, 2024, v24)):
             checks.append((f"% tiros {year}: {zone}", round(shares[(key, zone)] * 100, 1), expected))
 
-    # Sectores de la página 2: los mismos números que dio el portal con los CSV crudos
-    # (docs/app.md, 2/12) y los 141 tiros "Back Court" de referencia.md #15.
+    # Sectores de la página 2: contrastados con los CSV crudos y los 141 tiros "Back Court".
     sector_counts = shots.groupby(["season_year", "zone_sector"]).size()
     unidentified = sector_counts.xs("Triple - sector sin identificar", level="zone_sector").to_dict()
     checks.append(("tiros 'Triple - sector sin identificar' por temporada (109 + 32)", unidentified, {2004: 109, 2024: 32}))
